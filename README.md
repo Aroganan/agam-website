@@ -1,5 +1,7 @@
 # AGAM 3D Printing Website
 
+This is my company website (`agam-website`).
+
 The site includes these public pages and a separate admin workspace:
 
 - `index.html` - home page and project showcase area
