@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Admin | AGAM 3D Solutions</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="../assets/css/styles.css?v=4" />
+  </head>
+  <body class="marketing-page admin-page">
+    <main class="admin-shell">
+      <header class="admin-header">
+        <a class="brand-lockup" href="../index.html" aria-label="AGAM home">
+          <img class="brand-mark" src="../assets/images/agam-main-logo.webp" alt="" />
+          <span class="brand-name">AGAM <span>3D SOLUTIONS · ADMIN</span></span>
+        </a>
+        <button id="signOutButton" class="secondary-btn" type="button" hidden>Sign out</button>
+      </header>
+
+      <section id="loginPanel" class="panel admin-login">
+        <p class="eyebrow">Private workspace</p>
+        <h1>Sign in to manage your site.</h1>
+        <p>Admin access is restricted to accounts explicitly approved in the database.</p>
+        <form id="loginForm" class="form-grid">
+          <label><span>Email</span><input name="email" type="email" autocomplete="username" required /></label>
+          <label><span>Password</span><input name="password" type="password" autocomplete="current-password" required /></label>
+          <button class="primary-btn" type="submit">Sign in</button>
+        </form>
+        <p id="loginStatus" class="admin-status" role="status" aria-live="polite"></p>
+      </section>
+
+      <section id="dashboard" hidden>
+        <div id="adminOverview">
+          <div class="admin-welcome">
+            <div><p class="eyebrow">Content and requests</p><h1>Manage AGAM 3D Solutions</h1></div>
+            <p>Choose an area to update. Published changes appear on the site when visitors next load the page.</p>
+          </div>
+          <div class="admin-tool-grid">
+            <article class="admin-tool-card">
+              <p class="eyebrow">01 / Website content</p>
+              <h2>Descriptions</h2>
+              <p>Change the text and descriptions used across the pages.</p>
+              <button class="primary-btn" type="button" data-admin-view="descriptionPanel" aria-controls="descriptionPanel" aria-expanded="false">Change descriptions</button>
+            </article>
+            <article class="admin-tool-card">
+              <p class="eyebrow">02 / Customer stories</p>
+              <h2>Photos</h2>
+              <p>Upload customer photos, pin featured work, or delete old images.</p>
+              <button class="primary-btn" type="button" data-admin-view="galleryPanel" aria-controls="galleryPanel" aria-expanded="false">Manage photos</button>
+            </article>
+            <article class="admin-tool-card">
+              <p class="eyebrow">03 / Incoming requests</p>
+              <h2>Orders &amp; enquiries</h2>
+              <p>Review 3D printing and PCB requests and update their status.</p>
+              <button class="primary-btn" type="button" data-admin-view="enquiriesPanel" aria-controls="enquiriesPanel" aria-expanded="false">Manage orders</button>
+            </article>
+            <article class="admin-tool-card">
+              <p class="eyebrow">04 / Shop</p>
+              <h2>Marketplace</h2>
+              <p>Add products, update prices and photos, or change availability.</p>
+              <button class="primary-btn" type="button" data-admin-view="productsPanel" aria-controls="productsPanel" aria-expanded="false">Manage products</button>
+            </article>
+          </div>
+        </div>
+        <section id="descriptionPanel" class="panel admin-section admin-panel-view" hidden>
+          <div class="admin-section-heading"><div><p class="eyebrow">Website content</p><h2>Description editor</h2></div></div>
+          <button class="secondary-btn admin-back-button" type="button" data-admin-home>Back to admin sections</button>
+          <p class="admin-help">Update the descriptions and text currently connected to the public pages. Choose an item below to load it into the editor.</p>
+          <form id="contentForm" class="form-grid admin-content-form">
+            <label><span>Description to change</span><select name="content_key" required><option value="">Choose a page description</option></select></label>
+            <label><span>Description or text</span><textarea name="content_value" rows="4" required></textarea></label>
+            <button class="primary-btn" type="submit">Save description</button>
+          </form>
+          <p id="contentStatus" class="admin-status" role="status" aria-live="polite"></p>
+          <div id="contentList" class="admin-content-list"></div>
+        </section>
+
+        <section id="galleryPanel" class="panel admin-section admin-panel-view" hidden>
+          <div class="admin-section-heading"><div><p class="eyebrow">Customer stories</p><h2>Customer image gallery</h2></div></div>
+          <button class="secondary-btn admin-back-button" type="button" data-admin-home>Back to admin sections</button>
+          <p class="admin-help">The home-page gallery shows up to 9 photos. Pin up to 9 to keep them at the top; pinning another automatically unpins the oldest. Only upload images you have permission to publish.</p>
+          <form id="galleryUploadForm" class="form-grid admin-gallery-form">
+            <label><span>Project photo (JPEG, PNG or WebP; max 5 MB)</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" required /></label>
+            <label><span>Image description for accessibility</span><input name="alt_text" type="text" maxlength="220" required placeholder="Describe what is shown in this photo" /></label>
+            <label><span>Short caption (optional)</span><input name="caption" type="text" maxlength="220" placeholder="A short project or customer caption" /></label>
+            <label class="admin-publish"><input name="is_pinned" type="checkbox" /> Pin this photo to the top (maximum 9 pinned)</label>
+            <label class="admin-publish"><input name="permission_confirmed" type="checkbox" required /> I have permission to publish this customer photo</label>
+            <button class="primary-btn" type="submit">Upload and publish photo</button>
+          </form>
+          <p id="galleryStatus" class="admin-status" role="status" aria-live="polite"></p>
+          <div id="galleryList" class="admin-gallery-list"></div>
+        </section>
+
+        <section id="enquiriesPanel" class="panel admin-section admin-panel-view" hidden>
+          <div class="admin-section-heading"><div><p class="eyebrow">Incoming requests</p><h2>Order enquiries</h2></div><button id="refreshEnquiries" class="secondary-btn" type="button">Refresh</button></div>
+          <button class="secondary-btn admin-back-button" type="button" data-admin-home>Back to admin sections</button>
+          <p id="enquiryStatus" class="admin-status" role="status" aria-live="polite"></p>
+          <div id="enquiryList" class="admin-enquiry-list"></div>
+        </section>
+
+        <section id="productsPanel" class="panel admin-section admin-panel-view" hidden>
+          <div class="admin-section-heading"><div><p class="eyebrow">Shop management</p><h2>Marketplace products</h2></div></div>
+          <button class="secondary-btn admin-back-button" type="button" data-admin-home>Back to admin sections</button>
+          <p class="admin-help">Add products for customers to order through WhatsApp. Prices are shown in LKR. Products need a photo to be listed.</p>
+          <form id="productForm" class="form-grid admin-product-form">
+            <input name="product_id" type="hidden" />
+            <label><span>Product name</span><input name="name" type="text" maxlength="120" required /></label>
+            <label><span>Description</span><textarea name="description" rows="3" maxlength="1200"></textarea></label>
+            <label><span>Price (LKR)</span><input name="price_lkr" type="number" min="0.01" step="0.01" required /></label>
+            <label><span>Product photo (JPEG, PNG or WebP; max 5 MB)</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
+            <label class="admin-publish"><input name="is_available" type="checkbox" checked /> Available for orders</label>
+            <label class="admin-publish"><input name="is_published" type="checkbox" checked /> Publish on the marketplace</label>
+            <div class="admin-product-form-actions">
+              <button id="saveProductButton" class="primary-btn" type="submit">Add product</button>
+              <button id="cancelProductEdit" class="secondary-btn" type="button" hidden>Cancel edit</button>
+            </div>
+          </form>
+          <p id="productStatus" class="admin-status" role="status" aria-live="polite"></p>
+          <div id="productList" class="admin-product-list"></div>
+        </section>
+      </section>
+    </main>
+    <script type="module" src="../assets/js/admin.js?v=2"></script>
+  </body>
+</html>

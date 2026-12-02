@@ -1,0 +1,124 @@
+# AGAM 3D Printing Website
+
+The site includes these public pages and a separate admin workspace:
+
+- `index.html` - home page and project showcase area
+- `printing.html` - 3D printing services, order steps, model preview and estimates
+- `marketplace.html` - product catalog with WhatsApp ordering
+- `pcb.html` - PCB design and fabrication service information
+- `order.html` - 3D printing order guide and request form
+- `pcb-order.html` - separate PCB project request form
+- `about.html` - company approach and team introduction
+- `contact.html` - contact page with business email, WhatsApp and delivery details
+- `admin/index.html` - separate, authenticated site content and enquiry management page
+
+## Browser OrcaSlicer
+
+The printing page previews STL/OBJ files and performs a real OrcaSlicer 2.5.0
+slice in a single browser worker. It uses the Ender-3 V3 KE, 0.4 mm nozzle,
+0.20 mm Standard profile and Orca filament presets for PLA, PETG, and ABS.
+The controls apply infill, wall count, and normal/tree/no-support options; print
+speed is set to 80% of the profile defaults. “Lay on face” lets a customer pick
+a model face and orient it on the bed before slicing. After slicing, “Show sliced
+view” displays model paths in cyan and generated support paths in orange in a
+separate interactive 3D preview. The model preview color setting is visual only
+and does not change slicing or estimates.
+Dense path previews are simplified for browser performance; if generated G-code
+exceeds 24 MB, slice statistics remain available but the interactive preview is
+omitted.
+
+The model is not uploaded and GitHub Pages does no slicing work. The WASM
+engine is about 15 MB and loads on the first slice; browsers can cache it for
+later visits. Slicing uses CPU and memory on the visitor's device, one job at a
+time, and can be cancelled. STL/OBJ uploads are limited to 96 MB and 1.5
+million triangles to protect browser resources. Very large jobs may not be
+suitable for older phones.
+
+Estimated cost is calculated from OrcaSlicer's reported filament weight and
+print time, plus configured setup costs. The current rates in
+`assets/js/pricing-config.js` are LKR 4,700/kg for PLA and PETG, LKR 5,000/kg
+for ABS, LKR 280 per printer hour, and no separate setup fee. Update that file
+when rates change. Estimates are indicative only; actual print time and cost
+may vary after production. Since slower speeds can increase print time, the
+80% speed setting does not necessarily reduce the time-based cost.
+
+The site footer lists the supplied phone and WhatsApp number, email,
+island-wide delivery, and printing location in Moratuwa, Colombo.
+
+The OrcaSlicer engine, derived worker bridge, and printer profiles carry
+AGPL-3.0-or-later notices. Keep `assets/slicer/LICENSE-AGPL-3.0.txt`,
+`assets/slicer/NOTICE.md`, and the corresponding source files when publishing.
+Rebuild the worker with `bun run build:slicer-worker`. Check the G-code preview
+parser with `bun run test:slicer-preview` and run the actual engine smoke tests
+with `bun run test:slicer-smoke`. To refresh the engine and profiles, use
+`bun run stage:slicer-assets`; this downloads the pinned single-threaded engine
+and resolves the Ender-3 V3 KE profiles.
+
+The browser also loads Three.js and the DM Sans/Manrope fonts from external
+CDNs.
+
+## PCB service, enquiries and admin
+
+The site now includes `pcb.html` for PCB design/fabrication and a separate
+`pcb-order.html` request form. The 3D-print order guide has its own request
+form. Requests are saved in Supabase; after a successful save, customers can
+also continue the conversation on the existing WhatsApp number. Reference
+files should be sent separately through WhatsApp or email for now.
+
+The home page shows up to 9 customer-project photos. Pinned photos appear
+first, ordered by when they were pinned; pinning a 10th automatically unpins
+the oldest pin. The admin can upload, pin, and delete photos. Only upload
+customer photos you have permission to publish.
+
+The Marketplace lists products added in the admin panel, including their
+photos, LKR prices, descriptions and availability. Customers start orders in
+WhatsApp with the product details prefilled; the site does not take online
+payments. The public catalog stays empty until products are added and
+published.
+
+GitHub Pages can continue serving the static HTML/CSS/JavaScript. Supabase
+stores the editable text, enquiries, products and uploaded images; the browser
+reads published content directly from Supabase using the public key and
+database policies.
+
+The separate `/admin/` page is intentionally not linked from the public
+navigation. It uses Supabase Auth and an explicit `admin_users` allowlist;
+not linking the page is not a security control, so keep the database policies
+enabled.
+
+### Supabase setup
+
+1. Create a Supabase project and run `backend/supabase-schema.sql` once in its
+   SQL editor. This creates the content, enquiry, storage and admin allowlist
+   tables/policies and the public `site-media` image bucket.
+2. Run `backend/customer-gallery-migration.sql` in the same SQL editor. This
+   adds the customer photo gallery and its access policies, and enforces the
+   9-photo display and pin limits. It is safe to rerun to apply gallery updates.
+   If you already installed the base schema, run only this gallery migration.
+3. Run `backend/marketplace-migration.sql` in the same SQL editor. It creates
+   the products table and admin-only management policies for the Marketplace.
+4. In Supabase Auth, disable public sign-ups and create/invite an account for
+   the site administrator. Copy that user's UUID into `public.admin_users`
+   using the SQL editor:
+   `insert into public.admin_users (user_id) values ('YOUR-AUTH-USER-UUID');`
+5. Copy the project URL and the **publishable/anon key** into
+   `assets/js/supabase-config.js`. This file is public; never put a
+   service-role/secret key in the website.
+6. Open `/admin/` on the deployed site and sign in. Use the content keys
+   marked with `data-content` or `data-content-image` in the HTML when adding
+   or editing displayed content. Gallery and product image uploads are limited
+   to JPEG, PNG or WebP files up to 5 MB.
+
+The starter content keys for PCB copy and the PCB team section are inserted by
+the schema script. Content changes are only rendered where the matching
+`data-content` binding exists in a page. Keep service claims, team names and
+contact information accurate. The existing logo and WhatsApp number are left
+unchanged.
+
+## Before publishing
+
+Replace the marked team introduction with verified information. The contact
+page includes the supplied business email, WhatsApp number and island-wide
+delivery details. The supplied printer and project photos are optimized and
+included in the shared page design.
+

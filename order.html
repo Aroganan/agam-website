@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Learn how to order a custom 3D print from AGAM, what files to prepare and what happens next." />
+    <title>How to Order | AGAM 3D Printing</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/css/styles.css?v=7" />
+    <script src="assets/js/site-motion.js" defer></script>
+  </head>
+  <body class="marketing-page">
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="brand-lockup" href="index.html" aria-label="AGAM 3D Printing home"><img class="brand-mark" src="assets/images/agam-main-logo.webp" alt="" /><span class="brand-name">AGAM <span>3D SOLUTIONS</span></span></a>
+        <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="primary-navigation"><span class="menu-toggle-icon" aria-hidden="true"></span></button>
+        <nav id="primary-navigation" class="site-nav" aria-label="Main navigation"><a href="index.html">Home</a><a href="printing.html">3D Printing</a><a href="marketplace.html">Marketplace</a><a href="pcb.html">PCB Design</a><a class="active" href="order.html">Order</a><a href="about.html">Our Team</a><a href="contact.html">Contact</a></nav>
+        <a class="nav-cta" href="order.html#order-request">Order now <span aria-hidden="true">↗</span></a>
+      </header>
+      <main>
+        <section class="page-hero order-hero">
+          <img class="page-hero-image" src="assets/images/prototype-rocket.webp" alt="An orange 3D-printed model on a printer bed" />
+          <div class="page-hero-shade"></div>
+          <h1>Here’s how to<br /><span data-content="order.hero.heading-accent">get your project made.</span></h1>
+          <a class="primary-btn link-btn" href="#order-steps">See the steps <span aria-hidden="true">↓</span></a>
+        </section>
+        <section id="order-steps" class="order-guide section-pad">
+          <div class="section-heading"><div><p class="eyebrow">The process</p><h2>Four steps, no guesswork.</h2></div><p class="section-side-note">We’ll keep the important details clear before anything is printed.</p></div>
+          <div class="steps-grid">
+            <article class="order-step"><span>01</span><h3 data-content="order.step.describe.title">Tell us what you need</h3><p data-content="order.step.describe.description">Describe the part, prototype or personal project, what it needs to do, and how you plan to use it.</p></article>
+            <article class="order-step"><span>02</span><h3 data-content="order.step.model.title">Share your model</h3><p data-content="order.step.model.description">Send an STL or OBJ if available. If you don’t have a 3D file yet, share a sketch, reference photo or measurements.</p></article>
+            <article class="order-step"><span>03</span><h3 data-content="order.step.confirm.title">Confirm the details</h3><p data-content="order.step.confirm.description">We’ll discuss size, material, colour, quantity, finish, timing and the quote. Ask questions before approving.</p></article>
+            <article class="order-step"><span>04</span><h3 data-content="order.step.approve.title">Approve and print</h3><p data-content="order.step.approve.description">Printing starts after you approve the agreed plan. We’ll confirm the handover or delivery arrangement with you.</p></article>
+          </div>
+        </section>
+        <section class="order-prep">
+          <div><p class="eyebrow">Before you send a request</p><h2>A little detail helps us get it right.</h2></div>
+          <ul>
+            <li><span>↗</span> Approximate dimensions and quantity</li>
+            <li><span>↗</span> Intended use and any fit requirements</li>
+            <li><span>↗</span> Material or colour preference, if known</li>
+            <li><span>↗</span> Deadline or delivery location</li>
+          </ul>
+          <a class="text-link" href="printing.html#estimator">Estimate a model’s print time <span aria-hidden="true">↗</span></a>
+        </section>
+        <section id="order-request" class="panel order-form-panel">
+          <div class="section-heading"><div><p class="eyebrow">3D printing request</p><h2>Send us your project details.</h2></div><p class="section-side-note">Your request is saved for follow-up. You can also send the details by WhatsApp.</p></div>
+          <form class="form-grid order-request-form" data-order-form data-service="3d-printing">
+            <div class="two-col">
+              <label><span>Your name</span><input name="customer_name" type="text" maxlength="120" autocomplete="name" required /></label>
+              <label><span>Email</span><input name="email" type="email" maxlength="254" autocomplete="email" required /></label>
+            </div>
+            <div class="two-col">
+              <label><span>WhatsApp number</span><input name="whatsapp" type="tel" maxlength="32" autocomplete="tel" required /></label>
+              <label><span>Quantity</span><input name="quantity" type="number" min="1" max="10000" /></label>
+            </div>
+            <label><span>Project details</span><textarea name="project_details" rows="5" minlength="10" maxlength="5000" placeholder="What are you making, and what should we know about it?" required></textarea></label>
+            <div class="two-col">
+              <label><span>Approximate dimensions (optional)</span><input name="dimensions" type="text" maxlength="500" /></label>
+              <label><span>Needed by (optional)</span><input name="deadline" type="date" /></label>
+            </div>
+            <p class="order-form-note">Your contact details and request will be stored in our order system so we can respond to you.</p>
+            <button class="primary-btn" type="submit">Submit 3D printing request</button>
+            <p class="admin-status" data-form-status role="status" aria-live="polite"></p>
+            <a class="text-link" data-whatsapp-follow-up target="_blank" rel="noopener noreferrer" hidden>Continue in WhatsApp <span aria-hidden="true">↗</span></a>
+          </form>
+        </section>
+        <section class="pcb-order-prompt">
+          <div><p class="eyebrow">Need an electronic board instead?</p><h2>Send a separate PCB request.</h2><p>PCB design and fabrication enquiries have their own request form and review flow.</p></div>
+          <a class="primary-btn link-btn" href="pcb-order.html">PCB order form <span aria-hidden="true">→</span></a>
+        </section>
+        <section class="order-final-cta">
+          <div><p class="eyebrow">Ready to begin?</p><h2>Send us your project details.</h2><p>Choose “Order now” to contact us by phone, WhatsApp or email. Printing is based in Moratuwa, Colombo, with island-wide delivery.</p></div>
+          <a class="primary-btn link-btn" href="order.html#order-request">Order now <span aria-hidden="true">→</span></a>
+        </section>
+      </main>
+      <footer class="site-footer">
+        <div class="footer-brand-block">
+          <a class="footer-brand" href="index.html" aria-label="AGAM 3D Solutions home"><img src="assets/images/agam-main-logo.webp" alt="" /><span><strong>AGAM</strong><small>3D SOLUTIONS</small></span></a>
+          <p>Printing ideas into reality.</p>
+        </div>
+        <nav class="footer-nav" aria-label="Footer navigation"><a href="index.html">Home</a><a href="printing.html">3D Printing</a><a href="marketplace.html">Marketplace</a><a href="pcb.html">PCB Design</a><a href="order.html">How to order</a><a href="about.html">Our Team</a><a href="contact.html">Contact</a></nav>
+        <address class="footer-contact" aria-label="Contact and service details">
+          <p class="footer-contact-title">Contact &amp; service</p>
+          <a data-content="contact.footer.phone" data-content-href="contact.phone.href" href="tel:+94716889450">Phone: +94 71 688 9450</a>
+          <a data-content="contact.footer.whatsapp" data-content-href="contact.whatsapp.href" href="https://wa.me/94716889450">WhatsApp: +94 71 688 9450</a>
+          <a data-content="contact.footer.email" data-content-href="contact.email.href" href="mailto:agam3dsol@gmail.com">Email: agam3dsol@gmail.com</a>
+          <span data-content="contact.service-area">Island-wide delivery</span>
+          <span data-content="contact.footer.location">Printing location: Moratuwa, Colombo</span>
+        </address>
+        <div class="footer-bottom"><span>© 2026 AGAM 3D Solutions</span><a href="contact.html">Get in touch <span aria-hidden="true">↗</span></a></div>
+      </footer>
+    </div>
+    <script type="module" src="assets/js/order-form.js"></script>
+    <script type="module" src="assets/js/site-content.js"></script>
+  </body>
+</html>

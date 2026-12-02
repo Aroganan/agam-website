@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Explore AGAM 3D printing services, learn how to order, and estimate a model's print time and cost in your browser." />
+    <title>3D Printing & Order Guide | AGAM</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="assets/css/styles.css?v=7" />
+    <script src="assets/js/site-motion.js" defer></script>
+  </head>
+  <body class="marketing-page">
+    <div class="page-shell">
+      <header class="site-header">
+        <a class="brand-lockup" href="index.html" aria-label="AGAM 3D Printing home"><img class="brand-mark" src="assets/images/agam-main-logo.webp" alt="" /><span class="brand-name">AGAM <span>3D SOLUTIONS</span></span></a>
+        <button class="menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="primary-navigation">
+          <span class="menu-toggle-icon" aria-hidden="true"></span>
+        </button>
+        <nav id="primary-navigation" class="site-nav" aria-label="Main navigation">
+          <a href="index.html">Home</a><a class="active" href="printing.html">3D Printing</a><a href="marketplace.html">Marketplace</a><a href="pcb.html">PCB Design</a><a href="order.html">Order</a><a href="about.html">Our Team</a><a href="contact.html">Contact</a>
+        </nav>
+        <a class="nav-cta" href="order.html">Order guide <span aria-hidden="true">↗</span></a>
+      </header>
+
+      <main>
+        <section class="page-hero printing-hero">
+          <img class="page-hero-image" src="assets/images/printer-detail.webp" alt="A printer working on a new part" />
+          <div class="page-hero-shade"></div>
+          <h1>A good print starts<br />with a <span data-content="printing.hero.heading-accent">good plan.</span></h1>
+          <a class="primary-btn link-btn" href="#estimator">Estimate a print <span aria-hidden="true">↓</span></a>
+        </section>
+
+        <section class="service-grid">
+          <article class="service-card"><span class="service-number">01</span><div class="service-icon">◈</div><h2 data-content="printing.service.prototype.title">Prototypes</h2><p data-content="printing.service.prototype.description">Make a real-world version of a design so you can check its fit, form and feel.</p></article>
+          <article class="service-card"><span class="service-number">02</span><div class="service-icon">⌘</div><h2 data-content="printing.service.parts.title">Custom parts</h2><p data-content="printing.service.parts.description">Print project-specific pieces, replacement parts and practical components.</p></article>
+          <article class="service-card"><span class="service-number">03</span><div class="service-icon">✳</div><h2 data-content="printing.service.ideas.title">One-off ideas</h2><p data-content="printing.service.ideas.description">Explore a personal or creative idea with a made-to-order print.</p></article>
+        </section>
+
+        <section id="estimator" class="estimator-intro">
+          <div><p class="eyebrow">Quick planning tool</p><h2>Estimate your print.</h2><p>Upload an STL or OBJ to slice it locally with OrcaSlicer in your browser. The model stays on your device; the slicer engine downloads on first use and runs in one browser worker.</p></div>
+          <div class="estimate-tag"><span class="estimate-pulse"></span> OrcaSlicer browser slicing</div>
+        </section>
+
+        <div class="page-shell-inner">
+          <div class="layout">
+            <section class="panel calculator-panel">
+              <div class="panel-head"><span class="dot"></span><h2>Print estimator</h2></div>
+              <form id="slicerForm" class="form-grid">
+                <label><span>Project name</span><input id="jobName" type="text" value="Custom Print Job" /></label>
+                <label class="upload-box"><span>Choose an STL/OBJ, or drop it into the preview</span><input id="modelFile" type="file" accept=".stl,.obj" /></label>
+                <div class="viewer-shell">
+                  <div class="viewer-header"><h4>3D preview</h4><span id="viewerStatus">Choose or drop an STL/OBJ model</span></div>
+                  <div id="viewer"></div>
+                  <div class="viewer-actions">
+                    <button type="button" id="fitViewBtn" class="secondary-btn">Fit view</button>
+                    <button type="button" id="layOnFaceBtn" class="secondary-btn" aria-pressed="false">Lay on face</button>
+                    <button type="button" id="resetOrientationBtn" class="secondary-btn" hidden>Reset orientation</button>
+                  </div>
+                </div>
+                <div class="two-col">
+                  <label><span>Infill (%)</span><input id="infillPercent" type="number" min="10" max="100" step="5" value="15" /></label>
+                  <label class="color-input-label"><span>Model preview color</span><input id="modelColor" type="color" value="#54c9d8" /><small>Visual only; does not affect the slice or estimate.</small></label>
+                </div>
+                <div class="two-col">
+                  <label><span>Wall count</span><input id="wallCount" type="number" min="1" max="10" step="1" value="2" /></label>
+                  <label><span>Material</span><select id="materialType"><option value="PLA">PLA</option><option value="PETG">PETG</option><option value="ABS">ABS</option></select></label>
+                </div>
+                <label><span>Support setting</span><select id="supportType"><option value="tree" selected>Tree supports (organic)</option><option value="normal">Normal supports</option><option value="none">No supports</option></select></label>
+                <div class="button-row"><button type="submit" class="primary-btn">Slice &amp; estimate</button><button type="button" id="resetBtn" class="secondary-btn">Reset</button><button type="button" id="cancelSliceBtn" class="secondary-btn" hidden>Cancel slice</button></div>
+                <div id="slicingStatus" class="slicing-status" aria-live="polite" hidden>
+                  <progress id="sliceProgress" max="100" value="0"></progress>
+                  <span id="sliceProgressText">Preparing the browser slicer…</span>
+                </div>
+              </form>
+            </section>
+
+            <section class="panel result-panel">
+              <div class="summary-card">
+                <p id="summaryLabel" class="summary-label">OrcaSlicer browser slicer</p><h3 id="summaryTitle">Custom Print Job</h3>
+                <div class="summary-metrics"><div><span>Print time</span><strong id="timeDisplay">0h 00m</strong></div><div><span>Filament</span><strong id="filamentDisplay">0.0 m</strong></div><div><span>Weight</span><strong id="weightDisplay">0.0 g</strong></div><div><span>Estimated cost</span><strong id="costDisplay">—</strong></div></div>
+              </div>
+              <div class="info-box prep-note"><span>Preparation</span><strong>5 min</strong><small>Fixed printer setup allowance. Cooling is not added.</small></div>
+              <p class="machine-note">OrcaSlicer profile: Ender-3 V3 KE · 0.4 mm nozzle · 0.20 mm Standard · 80% speed.</p>
+              <p id="estimateNote" class="estimate-note">Estimate only, using 80% of profile speed. Actual print time and cost may vary after printing.</p>
+              <button type="button" id="slicePreviewBtn" class="secondary-btn slice-preview-toggle" aria-controls="slicePreviewSection" aria-expanded="false" hidden>Show sliced view</button>
+            </section>
+          </div>
+          <section id="slicePreviewSection" class="panel slice-preview-panel" aria-labelledby="slicePreviewTitle" hidden>
+            <div class="panel-head"><span class="dot"></span><h2 id="slicePreviewTitle">Sliced toolpath preview</h2></div>
+            <p class="slice-preview-description">The completed slice is shown below. Model paths are cyan and generated support paths are orange; drag to orbit and scroll to zoom.</p>
+            <div class="slice-preview-legend" aria-label="Preview color key">
+              <span><i class="slice-legend-model"></i>Model paths</span>
+              <span><i class="slice-legend-support"></i>Support paths</span>
+            </div>
+            <div id="slicePreviewViewer" role="img" aria-label="Interactive 3D view of sliced model and support toolpaths"></div>
+            <p id="slicePreviewNote" class="slice-preview-note" aria-live="polite"></p>
+          </section>
+        </div>
+
+        <section id="order-process" class="order-section section-pad">
+          <div class="section-heading"><div><p class="eyebrow">Your project, step by step</p><h2>How to place an order.</h2></div><p class="section-side-note">A clear, collaborative process from first message to finished print.</p></div>
+          <div class="steps-grid">
+            <article class="order-step"><span>01</span><h3>Share your idea</h3><p>Tell us what you’re making, how it will be used, and any important dimensions or requirements.</p></article>
+            <article class="order-step"><span>02</span><h3>Send your file</h3><p>Include an STL or OBJ if you have one. A drawing or reference image can help explain the project.</p></article>
+            <article class="order-step"><span>03</span><h3>Review the plan</h3><p>We’ll confirm material, finish, timing and the quote with you before production begins.</p></article>
+            <article class="order-step"><span>04</span><h3>Approve & print</h3><p>Once you approve the details, the print can move ahead. We’ll arrange collection or delivery with you.</p></article>
+          </div>
+          <div class="order-cta"><div><p class="eyebrow">Ready when you are</p><h3>Start with a quick project note.</h3><p>Send your file and requirements through email or WhatsApp, and we’ll confirm the quote and next steps before printing.</p></div><a class="primary-btn link-btn" href="order.html#order-request">Order now <span aria-hidden="true">→</span></a></div>
+        </section>
+      </main>
+      <footer class="site-footer">
+        <div class="footer-brand-block">
+          <a class="footer-brand" href="index.html" aria-label="AGAM 3D Solutions home"><img src="assets/images/agam-main-logo.webp" alt="" /><span><strong>AGAM</strong><small>3D SOLUTIONS</small></span></a>
+          <p>Printing ideas into reality.</p>
+        </div>
+        <nav class="footer-nav" aria-label="Footer navigation"><a href="index.html">Home</a><a href="printing.html">3D Printing</a><a href="marketplace.html">Marketplace</a><a href="pcb.html">PCB Design</a><a href="order.html">How to order</a><a href="about.html">Our Team</a><a href="contact.html">Contact</a></nav>
+        <address class="footer-contact" aria-label="Contact and service details">
+          <p class="footer-contact-title">Contact &amp; service</p>
+          <a data-content="contact.footer.phone" data-content-href="contact.phone.href" href="tel:+94716889450">Phone: +94 71 688 9450</a>
+          <a data-content="contact.footer.whatsapp" data-content-href="contact.whatsapp.href" href="https://wa.me/94716889450">WhatsApp: +94 71 688 9450</a>
+          <a data-content="contact.footer.email" data-content-href="contact.email.href" href="mailto:agam3dsol@gmail.com">Email: agam3dsol@gmail.com</a>
+          <span data-content="contact.service-area">Island-wide delivery</span>
+          <span data-content="contact.footer.location">Printing location: Moratuwa, Colombo</span>
+        </address>
+        <div class="footer-bottom"><span>© 2026 AGAM 3D Solutions</span><a href="contact.html">Get in touch <span aria-hidden="true">↗</span></a></div>
+      </footer>
+    </div>
+    <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.1/examples/jsm/"}}</script>
+    <script type="module" src="assets/js/script.js?v=23"></script>
+    <script type="module" src="assets/js/site-content.js"></script>
+  </body>
+</html>

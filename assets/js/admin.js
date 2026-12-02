@@ -1,0 +1,614 @@
+import { supabase, supabaseConfigured } from './supabase-client.js';
+
+const loginPanel = document.querySelector('#loginPanel');
+const dashboard = document.querySelector('#dashboard');
+const adminOverview = document.querySelector('#adminOverview');
+const adminPanels = [...document.querySelectorAll('.admin-panel-view')];
+const loginForm = document.querySelector('#loginForm');
+const loginStatus = document.querySelector('#loginStatus');
+const signOutButton = document.querySelector('#signOutButton');
+const contentForm = document.querySelector('#contentForm');
+const contentStatus = document.querySelector('#contentStatus');
+const contentList = document.querySelector('#contentList');
+const galleryUploadForm = document.querySelector('#galleryUploadForm');
+const galleryStatus = document.querySelector('#galleryStatus');
+const galleryList = document.querySelector('#galleryList');
+const productForm = document.querySelector('#productForm');
+const productStatus = document.querySelector('#productStatus');
+const productList = document.querySelector('#productList');
+const saveProductButton = document.querySelector('#saveProductButton');
+const cancelProductEditButton = document.querySelector('#cancelProductEdit');
+const enquiryList = document.querySelector('#enquiryList');
+const enquiryStatus = document.querySelector('#enquiryStatus');
+let editingProduct = null;
+
+document.querySelectorAll('[data-admin-view]').forEach((button) => {
+  button.addEventListener('click', () => {
+    const activePanel = adminPanels.find((panel) => panel.id === button.dataset.adminView);
+    if (!activePanel) throw new Error(`Unknown admin panel: ${button.dataset.adminView}`);
+
+    adminOverview.hidden = true;
+    adminPanels.forEach((panel) => {
+      panel.hidden = panel !== activePanel;
+    });
+    document.querySelectorAll('[data-admin-view]').forEach((viewButton) => {
+      viewButton.setAttribute('aria-expanded', String(viewButton === button));
+    });
+    activePanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+});
+
+document.querySelectorAll('[data-admin-home]').forEach((button) => {
+  button.addEventListener('click', () => {
+    adminPanels.forEach((panel) => {
+      panel.hidden = true;
+    });
+    document.querySelectorAll('[data-admin-view]').forEach((viewButton) => {
+      viewButton.setAttribute('aria-expanded', 'false');
+    });
+    adminOverview.hidden = false;
+    adminOverview.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  });
+});
+
+function showStatus(element, message, isError = false) {
+  element.textContent = message;
+  element.classList.toggle('is-error', isError);
+}
+
+function requireConfiguration() {
+  if (!supabaseConfigured) {
+    showStatus(loginStatus, 'Add your Supabase project URL and public anon key in assets/js/supabase-config.js, then reload.', true);
+    return false;
+  }
+  return true;
+}
+
+function readableContentName(key) {
+  return key.split('.')
+    .map((part) => part.replace(/[-_]/g, ' ').replace(/\b[a-z]/g, (letter) => letter.toUpperCase()))
+    .join(' / ');
+}
+
+async function loadContent() {
+  const { data, error } = await supabase
+    .from('site_content')
+    .select('content_key, content_value, is_published, updated_at')
+    .order('content_key');
+  if (error) throw error;
+
+  contentList.replaceChildren();
+  const contentKeySelect = contentForm.elements.content_key;
+  const selectedKey = contentKeySelect.value;
+  const placeholder = document.createElement('option');
+  placeholder.value = '';
+  placeholder.textContent = 'Choose a page description';
+  contentKeySelect.replaceChildren(placeholder);
+
+  data.forEach((item) => {
+    const option = document.createElement('option');
+    option.value = item.content_key;
+    option.textContent = readableContentName(item.content_key);
+    contentKeySelect.append(option);
+
+    const row = document.createElement('article');
+    row.className = 'admin-content-row';
+    const details = document.createElement('div');
+    const key = document.createElement('strong');
+    key.textContent = readableContentName(item.content_key);
+    const technicalKey = document.createElement('small');
+    technicalKey.textContent = item.content_key;
+    const value = document.createElement('p');
+    value.textContent = item.content_value;
+    details.append(key, technicalKey, value);
+
+    const edit = document.createElement('button');
+    edit.className = 'secondary-btn';
+    edit.type = 'button';
+    edit.textContent = 'Edit';
+    edit.addEventListener('click', () => {
+      contentForm.elements.content_key.value = item.content_key;
+      contentForm.elements.content_value.value = item.content_value;
+      contentForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+    row.append(details, edit);
+    contentList.append(row);
+  });
+  contentKeySelect.value = selectedKey;
+}
+
+async function loadGallery() {
+  const { data, error } = await supabase
+    .from('customer_gallery')
+    .select('id, storage_path, caption, alt_text, is_pinned, pinned_at, is_published, created_at')
+    .order('is_pinned', { ascending: false })
+    .order('pinned_at', { ascending: false, nullsFirst: false })
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+
+  galleryList.replaceChildren();
+  if (!data.length) {
+    galleryList.textContent = 'No customer photos uploaded yet.';
+    return;
+  }
+
+  data.forEach((item) => {
+    const card = document.createElement('article');
+    card.className = 'admin-gallery-card';
+
+    const image = document.createElement('img');
+    image.src = supabase.storage.from('site-media').getPublicUrl(item.storage_path).data.publicUrl;
+    image.alt = item.alt_text;
+    image.loading = 'lazy';
+    image.decoding = 'async';
+
+    const details = document.createElement('div');
+    details.className = 'admin-gallery-details';
+    const caption = document.createElement('strong');
+    caption.textContent = item.caption || item.alt_text;
+    const state = document.createElement('p');
+    state.textContent = `${item.is_published ? 'Published' : 'Hidden'}${item.is_pinned ? ' · Pinned first' : ''}`;
+    details.append(caption, state);
+
+    const actions = document.createElement('div');
+    actions.className = 'admin-gallery-actions';
+    const pinButton = document.createElement('button');
+    pinButton.className = 'secondary-btn';
+    pinButton.type = 'button';
+    pinButton.textContent = item.is_pinned ? 'Unpin' : 'Pin to top';
+    pinButton.addEventListener('click', async () => {
+      pinButton.disabled = true;
+      try {
+        const { error: updateError } = await supabase
+          .from('customer_gallery')
+          .update({ is_pinned: !item.is_pinned })
+          .eq('id', item.id);
+        if (updateError) throw updateError;
+        showStatus(galleryStatus, item.is_pinned
+          ? 'Photo unpinned.'
+          : 'Photo pinned. If all 9 pin slots were in use, the oldest pin was automatically removed.');
+      } catch (error) {
+        showStatus(galleryStatus, `Could not update pin: ${error.message}`, true);
+      } finally {
+        pinButton.disabled = false;
+      }
+      try {
+        await loadGallery();
+      } catch (error) {
+        showStatus(galleryStatus, `Pin was updated, but the gallery list could not refresh: ${error.message}`, true);
+      }
+    });
+
+    const deleteButton = document.createElement('button');
+    deleteButton.className = 'secondary-btn danger-btn';
+    deleteButton.type = 'button';
+    deleteButton.textContent = 'Delete photo';
+    deleteButton.addEventListener('click', async () => {
+      if (!window.confirm('Delete this photo from the public gallery and image storage?')) return;
+      deleteButton.disabled = true;
+      try {
+        const { error: hideError } = await supabase
+          .from('customer_gallery')
+          .update({ is_published: false })
+          .eq('id', item.id);
+        if (hideError) throw new Error(`Could not hide photo before deletion: ${hideError.message}`);
+
+        const { error: storageError } = await supabase.storage.from('site-media').remove([item.storage_path]);
+        if (storageError) throw new Error(`Photo is hidden, but its storage file could not be deleted: ${storageError.message}. Retry deletion after checking storage permissions.`);
+
+        const { error: rowError } = await supabase.from('customer_gallery').delete().eq('id', item.id);
+        if (rowError) throw new Error(`Image file deleted, but its hidden gallery record could not be removed: ${rowError.message}.`);
+
+        showStatus(galleryStatus, 'Photo and stored image deleted.');
+      } catch (error) {
+        showStatus(galleryStatus, error.message, true);
+      } finally {
+        try {
+          await loadGallery();
+        } catch (loadError) {
+          showStatus(galleryStatus, `Gallery could not refresh: ${loadError.message}`, true);
+        }
+        deleteButton.disabled = false;
+      }
+    });
+
+    actions.append(pinButton, deleteButton);
+    card.append(image, details, actions);
+    galleryList.append(card);
+  });
+}
+
+async function loadProducts() {
+  const { data, error } = await supabase
+    .from('marketplace_products')
+    .select('id, name, description, price_lkr, image_path, is_available, is_published, created_at')
+    .order('created_at', { ascending: false });
+  if (error) throw error;
+
+  productList.replaceChildren();
+  if (!data.length) {
+    productList.textContent = 'No products added yet.';
+    return;
+  }
+
+  const formatPrice = new Intl.NumberFormat('en-LK', {
+    style: 'currency',
+    currency: 'LKR',
+    maximumFractionDigits: 2,
+  });
+
+  data.forEach((item) => {
+    const card = document.createElement('article');
+    card.className = 'admin-product-card';
+
+    const image = document.createElement('img');
+    image.src = supabase.storage.from('site-media').getPublicUrl(item.image_path).data.publicUrl;
+    image.alt = item.name;
+    image.loading = 'lazy';
+    image.decoding = 'async';
+
+    const details = document.createElement('div');
+    details.className = 'admin-product-details';
+    const name = document.createElement('strong');
+    name.textContent = item.name;
+    const price = document.createElement('p');
+    price.textContent = formatPrice.format(Number(item.price_lkr));
+    const state = document.createElement('p');
+    state.textContent = `${item.is_published ? 'Published' : 'Draft'} · ${item.is_available ? 'Available' : 'Unavailable'}`;
+    details.append(name, price, state);
+    if (item.description) {
+      const description = document.createElement('p');
+      description.textContent = item.description;
+      details.append(description);
+    }
+
+    const actions = document.createElement('div');
+    actions.className = 'admin-product-actions';
+    const editButton = document.createElement('button');
+    editButton.className = 'secondary-btn';
+    editButton.type = 'button';
+    editButton.textContent = 'Edit';
+    editButton.addEventListener('click', () => {
+      editingProduct = item;
+      productForm.elements.product_id.value = item.id;
+      productForm.elements.name.value = item.name;
+      productForm.elements.description.value = item.description;
+      productForm.elements.price_lkr.value = item.price_lkr;
+      productForm.elements.image.value = '';
+      productForm.elements.is_available.checked = item.is_available;
+      productForm.elements.is_published.checked = item.is_published;
+      saveProductButton.textContent = 'Update product';
+      cancelProductEditButton.hidden = false;
+      productForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    });
+
+    const deleteButton = document.createElement('button');
+    deleteButton.className = 'secondary-btn danger-btn';
+    deleteButton.type = 'button';
+    deleteButton.textContent = 'Delete';
+    deleteButton.addEventListener('click', async () => {
+      if (!window.confirm(`Delete "${item.name}" from the marketplace and image storage?`)) return;
+      deleteButton.disabled = true;
+      try {
+        const { error: hideError } = await supabase
+          .from('marketplace_products')
+          .update({ is_published: false, updated_at: new Date().toISOString() })
+          .eq('id', item.id);
+        if (hideError) throw new Error(`Could not hide product before deletion: ${hideError.message}`);
+
+        const { error: storageError } = await supabase.storage.from('site-media').remove([item.image_path]);
+        if (storageError) throw new Error(`Product is hidden, but its image could not be deleted: ${storageError.message}. Retry deletion after checking storage permissions.`);
+
+        const { error: rowError } = await supabase.from('marketplace_products').delete().eq('id', item.id);
+        if (rowError) throw new Error(`Product image deleted, but its hidden record could not be removed: ${rowError.message}.`);
+
+        showStatus(productStatus, 'Product and stored image deleted.');
+      } catch (deleteError) {
+        showStatus(productStatus, deleteError.message, true);
+      } finally {
+        try {
+          await loadProducts();
+        } catch (loadError) {
+          showStatus(productStatus, `Products could not refresh: ${loadError.message}`, true);
+        }
+        deleteButton.disabled = false;
+      }
+    });
+
+    actions.append(editButton, deleteButton);
+    card.append(image, details, actions);
+    productList.append(card);
+  });
+}
+
+async function loadEnquiries() {
+  const { data, error } = await supabase
+    .from('enquiries')
+    .select('id, service_type, customer_name, email, whatsapp, project_details, dimensions, quantity, deadline, status, created_at')
+    .order('created_at', { ascending: false })
+    .limit(100);
+  if (error) throw error;
+
+  enquiryList.replaceChildren();
+  if (!data.length) {
+    enquiryList.textContent = 'No enquiries yet.';
+    return;
+  }
+  data.forEach((item) => {
+    const card = document.createElement('article');
+    card.className = 'admin-enquiry-card';
+    const title = document.createElement('h3');
+    title.textContent = `${item.service_type === 'pcb' ? 'PCB design & fabrication' : '3D printing'} · ${item.customer_name}`;
+    const details = document.createElement('p');
+    details.textContent = `${item.email} · ${item.whatsapp} · ${new Date(item.created_at).toLocaleString()}`;
+    const description = document.createElement('p');
+    description.textContent = item.project_details;
+    const supplemental = [item.dimensions, item.quantity ? `Qty ${item.quantity}` : '', item.deadline ? `Deadline ${item.deadline}` : ''].filter(Boolean).join(' · ');
+    const meta = document.createElement('p');
+    meta.textContent = supplemental;
+    const status = document.createElement('select');
+    status.setAttribute('aria-label', `Status for ${item.customer_name}'s request`);
+    ['new', 'reviewing', 'quoted', 'completed', 'closed'].forEach((value) => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = value;
+      option.selected = value === item.status;
+      status.append(option);
+    });
+    status.addEventListener('change', async () => {
+      const { error: updateError } = await supabase.from('enquiries').update({ status: status.value }).eq('id', item.id);
+      if (updateError) {
+        showStatus(enquiryStatus, `Could not update request: ${updateError.message}`, true);
+        status.value = item.status;
+        return;
+      }
+      item.status = status.value;
+      showStatus(enquiryStatus, 'Request status updated.');
+    });
+    card.append(title, details, description);
+    if (supplemental) card.append(meta);
+    card.append(status);
+    enquiryList.append(card);
+  });
+}
+
+async function verifyAdmin(user) {
+  const { data, error } = await supabase
+    .from('admin_users')
+    .select('user_id')
+    .eq('user_id', user.id)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) {
+    await supabase.auth.signOut();
+    showStatus(loginStatus, 'This account does not have admin access.', true);
+    return;
+  }
+
+  loginPanel.hidden = true;
+  dashboard.hidden = false;
+  signOutButton.hidden = false;
+  await Promise.all([
+    loadContent().catch((loadError) => showStatus(contentStatus, `Could not load content: ${loadError.message}`, true)),
+    loadGallery().catch((loadError) => showStatus(galleryStatus, `Could not load customer photos: ${loadError.message}`, true)),
+    loadProducts().catch((loadError) => showStatus(productStatus, `Could not load marketplace products: ${loadError.message}`, true)),
+    loadEnquiries().catch((loadError) => showStatus(enquiryStatus, `Could not load enquiries: ${loadError.message}`, true)),
+  ]);
+}
+
+if (requireConfiguration()) {
+  loginForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const values = new FormData(loginForm);
+    const { data, error } = await supabase.auth.signInWithPassword({
+      email: values.get('email'),
+      password: values.get('password'),
+    });
+    if (error) {
+      showStatus(loginStatus, error.message, true);
+      return;
+    }
+    try {
+      await verifyAdmin(data.user);
+    } catch (loadError) {
+      showStatus(loginStatus, loadError.message, true);
+    }
+  });
+
+  signOutButton.addEventListener('click', async () => {
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      showStatus(loginStatus, error.message, true);
+      return;
+    }
+    dashboard.hidden = true;
+    loginPanel.hidden = false;
+    signOutButton.hidden = true;
+    adminPanels.forEach((panel) => {
+      panel.hidden = true;
+    });
+    document.querySelectorAll('[data-admin-view]').forEach((viewButton) => {
+      viewButton.setAttribute('aria-expanded', 'false');
+    });
+    adminOverview.hidden = false;
+  });
+
+  contentForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const values = new FormData(contentForm);
+    const record = {
+      content_key: values.get('content_key').trim(),
+      content_value: values.get('content_value').trim(),
+      is_published: true,
+      updated_at: new Date().toISOString(),
+    };
+    const { error } = await supabase.from('site_content').upsert(record);
+    if (error) {
+      showStatus(contentStatus, `Could not save content: ${error.message}`, true);
+      return;
+    }
+    showStatus(contentStatus, 'Content saved.');
+    try {
+      await loadContent();
+    } catch (loadError) {
+      showStatus(contentStatus, `Content was saved, but the list could not refresh: ${loadError.message}`, true);
+    }
+  });
+
+  productForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const values = new FormData(productForm);
+    const productId = values.get('product_id').trim();
+    const productName = values.get('name').trim();
+    const imageFile = values.get('image');
+    const hasNewImage = imageFile instanceof File && imageFile.size > 0;
+    const price = Number(values.get('price_lkr'));
+    const previousImagePath = editingProduct?.image_path;
+
+    if (!productName) {
+      showStatus(productStatus, 'Enter a product name.', true);
+      return;
+    }
+    if (!Number.isFinite(price) || price <= 0) {
+      showStatus(productStatus, 'Enter a product price greater than zero.', true);
+      return;
+    }
+    if (hasNewImage && (!['image/jpeg', 'image/png', 'image/webp'].includes(imageFile.type) || imageFile.size > 5 * 1024 * 1024)) {
+      showStatus(productStatus, 'Choose a JPEG, PNG or WebP product photo smaller than 5 MB.', true);
+      return;
+    }
+    if (!productId && !hasNewImage) {
+      showStatus(productStatus, 'Choose a product photo before adding the product.', true);
+      return;
+    }
+
+    saveProductButton.disabled = true;
+    let uploadedPath = null;
+    let productSaved = false;
+    try {
+      if (hasNewImage) {
+        const imagePath = `marketplace/${crypto.randomUUID()}-${imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`;
+        const { error: uploadError } = await supabase.storage
+          .from('site-media')
+          .upload(imagePath, imageFile, { contentType: imageFile.type, upsert: false });
+        if (uploadError) throw new Error(`Could not upload product photo: ${uploadError.message}`);
+        uploadedPath = imagePath;
+      }
+
+      const record = {
+        name: values.get('name').trim(),
+        description: values.get('description').trim(),
+        price_lkr: price,
+        is_available: values.has('is_available'),
+        is_published: values.has('is_published'),
+        updated_at: new Date().toISOString(),
+      };
+      if (uploadedPath) record.image_path = uploadedPath;
+
+      const saveResult = productId
+        ? await supabase.from('marketplace_products').update(record).eq('id', productId)
+        : await supabase.from('marketplace_products').insert({ ...record, image_path: uploadedPath });
+      if (saveResult.error) throw new Error(`Could not save product: ${saveResult.error.message}`);
+      productSaved = true;
+
+      let cleanupWarning = '';
+      if (uploadedPath && previousImagePath) {
+        const { error: oldImageError } = await supabase.storage.from('site-media').remove([previousImagePath]);
+        if (oldImageError) cleanupWarning = ` Product was saved, but its previous image could not be removed: ${oldImageError.message}`;
+      }
+
+      const wasEditing = Boolean(productId);
+      productForm.reset();
+      editingProduct = null;
+      saveProductButton.textContent = 'Add product';
+      cancelProductEditButton.hidden = true;
+      showStatus(cleanupWarning || (wasEditing ? 'Product updated.' : 'Product added to the marketplace.'), Boolean(cleanupWarning));
+      try {
+        await loadProducts();
+      } catch (loadError) {
+        showStatus(productStatus, `Product was saved, but the list could not refresh: ${loadError.message}`, true);
+      }
+    } catch (saveError) {
+      let cleanupWarning = '';
+      if (uploadedPath && !productSaved) {
+        const { error: cleanupError } = await supabase.storage.from('site-media').remove([uploadedPath]);
+        if (cleanupError) cleanupWarning = ` The uploaded image may remain in storage: ${cleanupError.message}`;
+      }
+      showStatus(productStatus, `${saveError.message}${cleanupWarning}`, true);
+    } finally {
+      saveProductButton.disabled = false;
+    }
+  });
+
+  cancelProductEditButton.addEventListener('click', () => {
+    productForm.reset();
+    editingProduct = null;
+    saveProductButton.textContent = 'Add product';
+    cancelProductEditButton.hidden = true;
+  });
+
+  galleryUploadForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const values = new FormData(galleryUploadForm);
+    const file = values.get('image');
+    if (!(file instanceof File) || !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      showStatus(galleryStatus, 'Choose a JPEG, PNG or WebP image smaller than 5 MB.', true);
+      return;
+    }
+
+    const path = `${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`;
+    const uploadButton = galleryUploadForm.querySelector('button[type="submit"]');
+    uploadButton.disabled = true;
+    try {
+      const { error: uploadError } = await supabase.storage.from('site-media').upload(path, file, { contentType: file.type, upsert: false });
+      if (uploadError) throw new Error(`Could not upload image: ${uploadError.message}`);
+
+      const { error: insertError } = await supabase.from('customer_gallery').insert({
+        storage_path: path,
+        caption: values.get('caption').trim(),
+        alt_text: values.get('alt_text').trim(),
+        is_pinned: values.has('is_pinned'),
+        is_published: true,
+        permission_confirmed: values.has('permission_confirmed'),
+      });
+      if (insertError) {
+        const { error: cleanupError } = await supabase.storage.from('site-media').remove([path]);
+        const cleanupMessage = cleanupError ? ` The uploaded file may remain in storage: ${cleanupError.message}` : '';
+        throw new Error(`Image uploaded but could not be added to the gallery: ${insertError.message}.${cleanupMessage}`);
+      }
+
+      galleryUploadForm.reset();
+      showStatus(galleryStatus, values.has('is_pinned')
+        ? 'Photo uploaded and pinned in the home-page gallery. If all 9 pin slots were in use, the oldest pin was automatically removed.'
+        : 'Photo uploaded and published in the home-page gallery.');
+      try {
+        await loadGallery();
+      } catch (loadError) {
+        showStatus(galleryStatus, `Photo was published, but the gallery list could not refresh: ${loadError.message}`, true);
+      }
+    } catch (loadError) {
+      showStatus(galleryStatus, loadError.message, true);
+    } finally {
+      uploadButton.disabled = false;
+    }
+  });
+
+  document.querySelector('#refreshEnquiries').addEventListener('click', async () => {
+    try {
+      await loadEnquiries();
+      showStatus(enquiryStatus, 'Enquiries refreshed.');
+    } catch (error) {
+      showStatus(enquiryStatus, `Could not load enquiries: ${error.message}`, true);
+    }
+  });
+
+  supabase.auth.getSession().then(({ data, error }) => {
+    if (error) {
+      showStatus(loginStatus, error.message, true);
+      return;
+    }
+    if (data.session) {
+      verifyAdmin(data.session.user).catch((loadError) => showStatus(loginStatus, loadError.message, true));
+    }
+  });
+}
