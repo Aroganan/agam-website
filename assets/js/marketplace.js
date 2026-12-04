@@ -2,15 +2,40 @@ import { supabase, supabaseConfigured } from './supabase-client.js';
 
 const productGrid = document.querySelector('#marketplaceProducts');
 const marketplaceStatus = document.querySelector('#marketplaceStatus');
-const priceFormatter = new Intl.NumberFormat('en-LK', {
-  style: 'currency',
-  currency: 'LKR',
-  maximumFractionDigits: 2,
-});
+const searchInput = document.querySelector('#marketplaceSearch');
+const sortSelect = document.querySelector('#marketplaceSort');
+const categorySelect = document.querySelector('#marketplaceCategory');
+const productDialog = document.querySelector('#marketplaceProductDialog');
+const productDialogContent = document.querySelector('#marketplaceProductDialogContent');
+const closeDialogButton = document.querySelector('#closeMarketplaceDialog');
+let products = [];
+
+function formatPrice(amount, currency) {
+  return new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'en-LK', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 2,
+  }).format(Number(amount));
+}
 
 function showStatus(message, isError = false) {
   marketplaceStatus.textContent = message;
   marketplaceStatus.classList.toggle('is-error', isError);
+  marketplaceStatus.hidden = false;
+}
+
+function activeDiscount(product, now = Date.now()) {
+  const startsAt = product.discount_start_at ? new Date(product.discount_start_at).getTime() : null;
+  const endsAt = product.discount_end_at ? new Date(product.discount_end_at).getTime() : null;
+  const inPeriod = (startsAt === null || startsAt <= now) && (endsAt === null || endsAt >= now);
+  const amount = Number(product.discount_value) || 0;
+  if (!inPeriod || amount <= 0) return null;
+
+  const originalPrice = Number(product.price_amount);
+  const discountedPrice = product.discount_type === 'fixed'
+    ? Math.max(0, originalPrice - amount)
+    : originalPrice * (1 - Math.min(amount, 100) / 100);
+  return discountedPrice < originalPrice ? { originalPrice, discountedPrice } : null;
 }
 
 function buildWhatsAppOrderLink(product) {
@@ -23,37 +48,13 @@ function buildWhatsAppOrderLink(product) {
     throw new Error('The WhatsApp contact link is not configured correctly. Please contact AGAM directly.');
   }
 
-  const price = priceFormatter.format(Number(product.price_lkr));
+  const discount = activeDiscount(product);
+  const price = formatPrice(discount ? discount.discountedPrice : product.price_amount, product.currency_code);
   url.searchParams.set('text', `Hello, I would like to order "${product.name}" (${price}). Please share the next steps.`);
   return url.toString();
 }
 
-function renderProduct(product) {
-  const card = document.createElement('article');
-  card.className = 'marketplace-product-card';
-
-  const imageFrame = document.createElement('div');
-  imageFrame.className = 'marketplace-product-image-frame';
-  const image = document.createElement('img');
-  image.src = supabase.storage.from('site-media').getPublicUrl(product.image_path).data.publicUrl;
-  image.alt = product.name;
-  image.loading = 'lazy';
-  image.decoding = 'async';
-  imageFrame.append(image);
-
-  const details = document.createElement('div');
-  details.className = 'marketplace-product-details';
-  const title = document.createElement('h3');
-  title.textContent = product.name;
-  const description = document.createElement('p');
-  description.className = 'marketplace-product-description';
-  description.textContent = product.description;
-  const price = document.createElement('p');
-  price.className = 'marketplace-product-price';
-  price.textContent = priceFormatter.format(Number(product.price_lkr));
-  const availability = document.createElement('p');
-  availability.className = `marketplace-product-availability${product.is_available ? '' : ' is-unavailable'}`;
-  availability.textContent = product.is_available ? 'Available to order' : 'Currently unavailable';
+function makeOrderLink(product) {
   const orderLink = document.createElement('a');
   orderLink.className = 'primary-btn link-btn';
   orderLink.href = '#';
@@ -68,12 +69,196 @@ function renderProduct(product) {
       showStatus(error.message, true);
     }
   });
+  return orderLink;
+}
 
+function renderRating(product) {
+  if (product.rating === null || product.rating === undefined) return null;
+  const rating = Number(product.rating);
+  if (!Number.isFinite(rating)) return null;
+  const ratingElement = document.createElement('p');
+  ratingElement.className = 'marketplace-product-rating';
+  ratingElement.textContent = `★ ${rating.toFixed(1)}${Number(product.rating_count) ? ` · ${product.rating_count} reviews` : ''}`;
+  ratingElement.setAttribute('aria-label', `Rated ${rating.toFixed(1)} out of 5`);
+  return ratingElement;
+}
+
+function openProductDetails(product) {
+  productDialogContent.replaceChildren();
+
+  const image = document.createElement('img');
+  image.className = 'marketplace-detail-image';
+  image.src = supabase.storage.from('site-media').getPublicUrl(product.image_path).data.publicUrl;
+  image.alt = product.name;
+  image.decoding = 'async';
+
+  const content = document.createElement('div');
+  content.className = 'marketplace-detail-copy';
+  if (product.brand) {
+    const brand = document.createElement('p');
+    brand.className = 'marketplace-product-brand';
+    brand.textContent = product.brand;
+    content.append(brand);
+  }
+
+  const title = document.createElement('h2');
+  title.textContent = product.name;
+  content.append(title);
+  if (product.category) {
+    const category = document.createElement('p');
+    category.className = 'marketplace-product-category';
+    category.textContent = product.category;
+    content.append(category);
+  }
+  const rating = renderRating(product);
+  if (rating) content.append(rating);
+
+  if (product.short_description) {
+    const shortDescription = document.createElement('p');
+    shortDescription.className = 'marketplace-detail-short-description';
+    shortDescription.textContent = product.short_description;
+    content.append(shortDescription);
+  }
+  if (product.description) {
+    const description = document.createElement('p');
+    description.className = 'marketplace-detail-description';
+    description.textContent = product.description;
+    content.append(description);
+  }
+
+  const priceBlock = document.createElement('div');
+  priceBlock.className = 'marketplace-detail-price';
+  const discount = activeDiscount(product);
+  if (discount) {
+    const originalPrice = document.createElement('del');
+    originalPrice.textContent = formatPrice(discount.originalPrice, product.currency_code);
+    const currentPrice = document.createElement('strong');
+    currentPrice.textContent = formatPrice(discount.discountedPrice, product.currency_code);
+    priceBlock.append(originalPrice, currentPrice);
+  } else {
+    const currentPrice = document.createElement('strong');
+    currentPrice.textContent = formatPrice(product.price_amount, product.currency_code);
+    priceBlock.append(currentPrice);
+  }
+
+  const availability = document.createElement('p');
+  availability.className = `marketplace-product-availability${product.is_available ? '' : ' is-unavailable'}`;
+  availability.textContent = product.is_available ? 'Available to order' : 'Currently unavailable';
+  content.append(priceBlock, availability, makeOrderLink(product));
+  productDialogContent.append(image, content);
+  productDialog.showModal();
+}
+
+function renderProduct(product) {
+  const card = document.createElement('article');
+  card.className = 'marketplace-product-card';
+  card.tabIndex = 0;
+  card.setAttribute('aria-label', `${product.name}, view product details`);
+  card.addEventListener('click', () => openProductDetails(product));
+  card.addEventListener('keydown', (event) => {
+    if (event.target === card && (event.key === 'Enter' || event.key === ' ')) {
+      event.preventDefault();
+      openProductDetails(product);
+    }
+  });
+
+  const imageFrame = document.createElement('div');
+  imageFrame.className = 'marketplace-product-image-frame';
+  const image = document.createElement('img');
+  image.src = supabase.storage.from('site-media').getPublicUrl(product.image_path).data.publicUrl;
+  image.alt = product.name;
+  image.loading = 'lazy';
+  image.decoding = 'async';
+  imageFrame.append(image);
+  const discount = activeDiscount(product);
+  if (discount) {
+    const badge = document.createElement('span');
+    badge.className = 'marketplace-discount-badge';
+    badge.textContent = 'Special price';
+    imageFrame.append(badge);
+  }
+
+  const details = document.createElement('div');
+  details.className = 'marketplace-product-details';
+  if (product.brand) {
+    const brand = document.createElement('p');
+    brand.className = 'marketplace-product-brand';
+    brand.textContent = product.brand;
+    details.append(brand);
+  }
+
+  const title = document.createElement('h3');
+  title.textContent = product.name;
   details.append(title);
-  if (product.description) details.append(description);
-  details.append(price, availability, orderLink);
+  if (product.category) {
+    const category = document.createElement('p');
+    category.className = 'marketplace-product-category';
+    category.textContent = product.category;
+    details.append(category);
+  }
+  if (product.short_description) {
+    const description = document.createElement('p');
+    description.className = 'marketplace-product-description';
+    description.textContent = product.short_description;
+    details.append(description);
+  }
+
+  const rating = renderRating(product);
+  if (rating) details.append(rating);
+  const price = document.createElement('p');
+  price.className = 'marketplace-product-price';
+  if (discount) {
+    const originalPrice = document.createElement('del');
+    originalPrice.textContent = formatPrice(discount.originalPrice, product.currency_code);
+    const currentPrice = document.createElement('strong');
+    currentPrice.textContent = formatPrice(discount.discountedPrice, product.currency_code);
+    price.append(originalPrice, currentPrice);
+  } else {
+    price.textContent = formatPrice(product.price_amount, product.currency_code);
+  }
+
+  const availability = document.createElement('p');
+  availability.className = `marketplace-product-availability${product.is_available ? '' : ' is-unavailable'}`;
+  availability.textContent = product.is_available ? 'Available to order' : 'Currently unavailable';
+  const viewDetails = document.createElement('span');
+  viewDetails.className = 'marketplace-view-details';
+  viewDetails.textContent = 'View details →';
+  details.append(price, availability, viewDetails);
   card.append(imageFrame, details);
   productGrid.append(card);
+}
+
+function sortProducts(items) {
+  const sortBy = sortSelect.value;
+  return [...items].sort((a, b) => {
+    if (sortBy === 'name') return a.name.localeCompare(b.name);
+    if (sortBy === 'rating') return (Number(b.rating) || 0) - (Number(a.rating) || 0);
+    if (sortBy === 'category') return (a.category || '').localeCompare(b.category || '');
+    return new Date(b.created_at) - new Date(a.created_at);
+  });
+}
+
+function renderProducts() {
+  const query = searchInput.value.trim().toLocaleLowerCase();
+  const selectedCategory = categorySelect.value;
+  const filtered = products.filter((product) => {
+    const searchable = [
+      product.name,
+      product.brand,
+      product.category,
+      product.short_description,
+      product.description,
+      ...(Array.isArray(product.keywords) ? product.keywords : []),
+    ].join(' ').toLocaleLowerCase();
+    return searchable.includes(query) && (!selectedCategory || product.category === selectedCategory);
+  });
+  productGrid.replaceChildren();
+  sortProducts(filtered).forEach(renderProduct);
+  if (!filtered.length) {
+    showStatus(products.length ? 'No products match your search. Try another name or keyword.' : 'New products are on the way. Please check back soon.');
+    return;
+  }
+  marketplaceStatus.hidden = true;
 }
 
 async function loadProducts() {
@@ -84,26 +269,34 @@ async function loadProducts() {
 
   const { data, error } = await supabase
     .from('marketplace_products')
-    .select('name, description, price_lkr, image_path, is_available, created_at')
+    .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, is_available, created_at')
     .eq('is_published', true)
     .order('created_at', { ascending: false });
 
   if (error) {
     console.error('Unable to load marketplace products:', error.message);
-    showStatus('Products could not be loaded. Please try again later.', true);
+    showStatus(error.code === '42703' || /column .* does not exist/i.test(error.message)
+      ? 'Product listings are temporarily unavailable during a marketplace update. Please check back soon.'
+      : 'Products could not be loaded. Please try again later.', true);
     return;
   }
 
-  productGrid.replaceChildren();
-  if (!data.length) {
-    showStatus('New products are on the way. Please check back soon.');
-    return;
-  }
-
-  data.forEach(renderProduct);
-  marketplaceStatus.hidden = true;
+  products = data;
+  const selectedCategory = categorySelect.value;
+  const categories = [...new Set(data.map((product) => product.category).filter(Boolean))]
+    .sort((a, b) => a.localeCompare(b));
+  categorySelect.replaceChildren(new Option('All categories', ''));
+  categories.forEach((category) => categorySelect.add(new Option(category, category)));
+  categorySelect.value = categories.includes(selectedCategory) ? selectedCategory : '';
+  renderProducts();
 }
 
-if (productGrid && marketplaceStatus) {
-  loadProducts();
-}
+searchInput.addEventListener('input', renderProducts);
+sortSelect.addEventListener('change', renderProducts);
+categorySelect.addEventListener('change', renderProducts);
+closeDialogButton.addEventListener('click', () => productDialog.close());
+productDialog.addEventListener('click', (event) => {
+  if (event.target === productDialog) productDialog.close();
+});
+
+if (productGrid && marketplaceStatus) loadProducts();

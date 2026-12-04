@@ -3,12 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="icon" type="image/webp" href="../assets/images/agam-main-logo.webp" />
     <meta name="robots" content="noindex, nofollow" />
     <title>Admin | AGAM 3D Solutions</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../assets/css/styles.css?v=4" />
+    <link rel="stylesheet" href="../assets/css/styles.css?v=5" />
   </head>
   <body class="marketing-page admin-page">
     <main class="admin-shell">
@@ -54,7 +55,7 @@
             <article class="admin-tool-card">
               <p class="eyebrow">03 / Incoming requests</p>
               <h2>Orders &amp; enquiries</h2>
-              <p>Review 3D printing and PCB requests and update their status.</p>
+              <p>Review 3D printing requests and update the status of earlier PCB enquiries.</p>
               <button class="primary-btn" type="button" data-admin-view="enquiriesPanel" aria-controls="enquiriesPanel" aria-expanded="false">Manage orders</button>
             </article>
             <article class="admin-tool-card">
@@ -104,12 +105,31 @@
         <section id="productsPanel" class="panel admin-section admin-panel-view" hidden>
           <div class="admin-section-heading"><div><p class="eyebrow">Shop management</p><h2>Marketplace products</h2></div></div>
           <button class="secondary-btn admin-back-button" type="button" data-admin-home>Back to admin sections</button>
-          <p class="admin-help">Add products for customers to order through WhatsApp. Prices are shown in LKR. Products need a photo to be listed.</p>
+          <p class="admin-help">Products support LKR or USD, timed discounts, customer ratings and search keywords. A short description and photo are required to publish; the long description is optional.</p>
           <form id="productForm" class="form-grid admin-product-form">
             <input name="product_id" type="hidden" />
             <label><span>Product name</span><input name="name" type="text" maxlength="120" required /></label>
-            <label><span>Description</span><textarea name="description" rows="3" maxlength="1200"></textarea></label>
-            <label><span>Price (LKR)</span><input name="price_lkr" type="number" min="0.01" step="0.01" required /></label>
+            <label><span>Brand name (optional)</span><input name="brand" type="text" maxlength="120" /></label>
+            <label><span>Category (optional)</span><input name="category" type="text" maxlength="80" placeholder="Home, accessories, electronics" /></label>
+            <label><span>Short description (required)</span><textarea name="short_description" rows="2" maxlength="240" required></textarea></label>
+            <label><span>Full description (optional)</span><textarea name="description" rows="5" maxlength="5000"></textarea></label>
+            <label><span>Search keywords (comma-separated)</span><input name="keywords" type="text" maxlength="500" placeholder="home, gift, accessories" /></label>
+            <div class="two-col">
+              <label><span>Currency</span><select name="currency_code" required><option value="LKR">LKR — Sri Lankan Rupee</option><option value="USD">USD — US Dollar</option></select></label>
+              <label><span>Price</span><input name="price_amount" type="number" min="0.01" step="0.01" required /></label>
+            </div>
+            <div class="two-col">
+              <label><span>Discount type</span><select name="discount_type"><option value="percentage">Percentage (%)</option><option value="fixed">Fixed amount</option></select></label>
+              <label><span>Discount amount</span><input name="discount_value" type="number" min="0" step="0.01" value="0" /></label>
+            </div>
+            <div class="two-col">
+              <label><span>Discount starts (optional)</span><input name="discount_start_at" type="datetime-local" /></label>
+              <label><span>Discount ends (optional)</span><input name="discount_end_at" type="datetime-local" /></label>
+            </div>
+            <div class="two-col">
+              <label><span>Customer rating (0–5, optional)</span><input name="rating" type="number" min="0" max="5" step="0.1" /></label>
+              <label><span>Number of reviews</span><input name="rating_count" type="number" min="0" step="1" value="0" /></label>
+            </div>
             <label><span>Product photo (JPEG, PNG or WebP; max 5 MB)</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
             <label class="admin-publish"><input name="is_available" type="checkbox" checked /> Available for orders</label>
             <label class="admin-publish"><input name="is_published" type="checkbox" checked /> Publish on the marketplace</label>
@@ -123,6 +143,6 @@
         </section>
       </section>
     </main>
-    <script type="module" src="../assets/js/admin.js?v=2"></script>
+    <script type="module" src="../assets/js/admin.js?v=3"></script>
   </body>
 </html>

@@ -3,12 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="description" content="Shop useful 3D-printed products from AGAM 3D Solutions in Sri Lanka and order directly through WhatsApp." />
-    <title>3D-Printed Products in Sri Lanka | AGAM Marketplace</title>
+    <meta name="description" content="Explore products across the AGAM Marketplace. Search, compare details and order directly through WhatsApp." />
+    <title>Marketplace | AGAM 3D Solutions</title>
+    <link rel="icon" type="image/webp" href="assets/images/agam-main-logo.webp" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="assets/css/styles.css?v=7" />
+    <link rel="stylesheet" href="assets/css/styles.css?v=8" />
     <script src="assets/js/site-motion.js?v=5" defer></script>
   </head>
   <body class="marketing-page">
@@ -26,33 +27,33 @@
           <a href="printing.html">3D Printing</a>
           <a class="active" href="marketplace.html">Marketplace</a>
           <a href="pcb.html">PCB Design</a>
-          <a href="order.html">Order</a>
           <a href="about.html">Our Team</a>
           <a href="contact.html">Contact</a>
         </nav>
-        <a class="nav-cta" href="#marketplace-products">Shop products <span aria-hidden="true">↗</span></a>
+        <a class="nav-cta" href="#marketplace-products">Explore products <span aria-hidden="true">↗</span></a>
       </header>
 
       <main>
-        <section class="page-hero marketplace-hero">
-          <img class="page-hero-image" src="assets/images/hero-finished-print.webp" alt="A finished 3D-printed vase beside a printer" />
-          <div class="page-hero-shade"></div>
-          <p class="eyebrow"><span class="eyebrow-line"></span> AGAM Marketplace</p>
-          <h1>3D-Printed Products<br /><span>in Sri Lanka</span></h1>
-          <p>Browse products from AGAM and place your order directly through WhatsApp.</p>
-          <a class="primary-btn link-btn" href="#marketplace-products">Browse products <span aria-hidden="true">↓</span></a>
-        </section>
-
         <section id="marketplace-products" class="marketplace-section section-pad">
           <div class="section-heading">
             <div>
-              <p class="eyebrow">The AGAM shop</p>
-              <h2>3D-Printed Products from AGAM in Sri Lanka</h2>
+              <p class="eyebrow">The AGAM Marketplace</p>
+              <h1>Find something worth bringing home.</h1>
+              <p class="marketplace-intro">Explore products across categories, discover the details and order directly through WhatsApp.</p>
             </div>
+          </div>
+          <div class="marketplace-controls" role="search">
+            <label class="marketplace-search"><span>Search products</span><input id="marketplaceSearch" type="search" placeholder="Try a product, brand or keyword" autocomplete="off" /></label>
+            <label class="marketplace-category-filter"><span>Category</span><select id="marketplaceCategory"><option value="">All categories</option></select></label>
+            <label class="marketplace-sort"><span>Sort by</span><select id="marketplaceSort"><option value="newest">Recently added</option><option value="name">Name: A to Z</option><option value="category">Category</option><option value="rating">Top rated</option></select></label>
           </div>
           <div id="marketplaceProducts" class="marketplace-product-grid"></div>
           <p id="marketplaceStatus" class="marketplace-status" role="status" aria-live="polite">Loading products…</p>
         </section>
+        <dialog id="marketplaceProductDialog" class="marketplace-product-dialog" aria-label="Product details">
+          <div class="marketplace-dialog-heading"><span>Product details</span><button id="closeMarketplaceDialog" class="secondary-btn" type="button" aria-label="Close product details">Close</button></div>
+          <div id="marketplaceProductDialogContent" class="marketplace-dialog-content"></div>
+        </dialog>
       </main>
 
       <footer class="site-footer">
@@ -65,7 +66,6 @@
           <a href="printing.html">3D Printing</a>
           <a href="marketplace.html">Marketplace</a>
           <a href="pcb.html">PCB Design</a>
-          <a href="order.html">How to order</a>
           <a href="about.html">Our Team</a>
           <a href="contact.html">Contact</a>
         </nav>
@@ -81,6 +81,6 @@
       </footer>
     </div>
     <script type="module" src="assets/js/site-content.js?v=2"></script>
-    <script type="module" src="assets/js/marketplace.js"></script>
+    <script type="module" src="assets/js/marketplace.js?v=2"></script>
   </body>
 </html>

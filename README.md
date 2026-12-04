@@ -7,9 +7,9 @@ The site includes these public pages and a separate admin workspace:
 - `index.html` - home page and project showcase area
 - `printing.html` - 3D printing services, order steps, model preview and estimates
 - `marketplace.html` - product catalog with WhatsApp ordering
-- `pcb.html` - PCB design and fabrication service information
+- `pcb.html` - PCB design service status and Coming Soon information
 - `order.html` - 3D printing order guide and request form
-- `pcb-order.html` - separate PCB project request form
+- `pcb-order.html` - Coming Soon status page for PCB project requests
 - `about.html` - company approach and team introduction
 - `contact.html` - contact page with business email, WhatsApp and delivery details
 - `admin/index.html` - separate, authenticated site content and enquiry management page
@@ -59,24 +59,25 @@ and resolves the Ender-3 V3 KE profiles.
 The browser also loads Three.js and the DM Sans/Manrope fonts from external
 CDNs.
 
-## PCB service, enquiries and admin
+## PCB service status, enquiries and admin
 
-The site now includes `pcb.html` for PCB design/fabrication and a separate
-`pcb-order.html` request form. The 3D-print order guide has its own request
-form. Requests are saved in Supabase; after a successful save, customers can
-also continue the conversation on the existing WhatsApp number. Reference
-files should be sent separately through WhatsApp or email for now.
+PCB design and fabrication are marked Coming Soon on the home page and PCB
+pages. PCB request forms and links are disabled. The 3D-print order guide
+continues to accept requests, and previous PCB enquiries remain visible to
+admins. New public database submissions are restricted to 3D-printing requests.
+Reference files should be sent separately through WhatsApp or email for now.
 
 The home page shows up to 9 customer-project photos. Pinned photos appear
 first, ordered by when they were pinned; pinning a 10th automatically unpins
 the oldest pin. The admin can upload, pin, and delete photos. Only upload
 customer photos you have permission to publish.
 
-The Marketplace lists products added in the admin panel, including their
-photos, LKR prices, descriptions and availability. Customers start orders in
-WhatsApp with the product details prefilled; the site does not take online
-payments. The public catalog stays empty until products are added and
-published.
+The Marketplace can list products from any category. The admin panel manages
+brand, category, short and full descriptions, search keywords, product rating,
+LKR or USD price, timed percentage or fixed-amount discounts, availability,
+publication and photos. Customers can search, filter and sort listings, open
+the full details in a side panel, and start an order in WhatsApp; the site does
+not take online payments.
 
 GitHub Pages can continue serving the static HTML/CSS/JavaScript. Supabase
 stores the editable text, enquiries, products and uploaded images; the browser
@@ -90,26 +91,45 @@ enabled.
 
 ### Supabase setup
 
-1. Create a Supabase project and run `backend/supabase-schema.sql` once in its
-   SQL editor. This creates the content, enquiry, storage and admin allowlist
-   tables/policies and the public `site-media` image bucket.
+1. Create a Supabase project and run `backend/supabase-schema.sql` in its SQL
+   editor. The schema setup can be rerun safely; it recreates its policies and
+   creates the content, enquiry, storage and admin allowlist tables and the
+   public `site-media` image bucket.
 2. Run `backend/customer-gallery-migration.sql` in the same SQL editor. This
    adds the customer photo gallery and its access policies, and enforces the
    9-photo display and pin limits. It is safe to rerun to apply gallery updates.
    If you already installed the base schema, run only this gallery migration.
 3. Run `backend/marketplace-migration.sql` in the same SQL editor. It creates
    the products table and admin-only management policies for the Marketplace.
-4. In Supabase Auth, disable public sign-ups and create/invite an account for
+4. Run `backend/marketplace-enhancements.sql` after the marketplace migration.
+   This adds the expanded product fields and preserves existing product prices
+   and descriptions. Run it when upgrading an existing deployment too.
+5. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
+   submissions while preserving existing enquiries. This is safe to run on
+   deployments using the previous policy.
+6. In Supabase Auth, disable public sign-ups and create/invite an account for
    the site administrator. Copy that user's UUID into `public.admin_users`
    using the SQL editor:
    `insert into public.admin_users (user_id) values ('YOUR-AUTH-USER-UUID');`
-5. Copy the project URL and the **publishable/anon key** into
+7. Copy the project URL and the **publishable/anon key** into
    `assets/js/supabase-config.js`. This file is public; never put a
    service-role/secret key in the website.
-6. Open `/admin/` on the deployed site and sign in. Use the content keys
+8. Open `/admin/` on the deployed site and sign in. Use the content keys
    marked with `data-content` or `data-content-image` in the HTML when adding
    or editing displayed content. Gallery and product image uploads are limited
    to JPEG, PNG or WebP files up to 5 MB.
+
+Products can be removed from the admin panel with **Delete**, which also
+removes the stored product photo. For a database-only removal in the Supabase
+SQL editor, target one known product UUID rather than deleting the whole table:
+
+```sql
+delete from public.marketplace_products
+where id = 'PRODUCT-UUID';
+```
+
+The database-only command does not remove the photo from Supabase Storage; use
+the admin panel when you want both the product record and its photo removed.
 
 The starter content keys for PCB copy and the PCB team section are inserted by
 the schema script. Content changes are only rendered where the matching

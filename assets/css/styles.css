@@ -3574,3 +3574,293 @@ h1, h2, h3, h4 {
     grid-template-columns: 1fr;
   }
 }
+
+.marketplace-section {
+  min-height: 65vh;
+  padding-top: 74px;
+}
+
+.pcb-coming-soon-panel {
+  position: relative;
+  display: grid;
+  justify-items: center;
+  gap: 16px;
+  max-width: 980px;
+  min-height: 380px;
+  margin: 72px auto;
+  padding: clamp(32px, 7vw, 78px);
+  overflow: hidden;
+  border: 1px solid rgba(96, 216, 255, 0.22);
+  border-radius: 24px;
+  background:
+    radial-gradient(ellipse at 50% 0, rgba(0, 179, 255, 0.12), transparent 58%),
+    linear-gradient(145deg, rgba(15, 31, 44, 0.94), rgba(7, 20, 31, 0.92));
+  text-align: center;
+}
+
+.pcb-coming-soon-panel h1,
+.pcb-coming-soon-panel h2 {
+  max-width: 720px;
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(2rem, 5vw, 3.4rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.pcb-coming-soon-panel > p:not(.eyebrow) {
+  max-width: 620px;
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.75;
+}
+
+.pcb-coming-soon-panel .eyebrow {
+  color: var(--accent);
+}
+
+.pcb-coming-soon-panel .primary-btn {
+  margin-top: 6px;
+}
+
+.marketplace-section .section-heading {
+  margin-bottom: 26px;
+}
+
+.marketplace-section .section-heading h1 {
+  margin: 0;
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(2rem, 4vw, 3.2rem);
+  font-weight: 600;
+  line-height: 1.15;
+}
+
+.marketplace-intro {
+  max-width: 620px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.marketplace-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(160px, 220px) minmax(160px, 200px);
+  gap: 14px;
+  align-items: end;
+  padding: 18px;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  background: rgba(15, 31, 44, 0.62);
+}
+
+.marketplace-controls label {
+  gap: 7px;
+}
+
+.marketplace-controls label span {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.marketplace-product-card {
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.marketplace-product-card:hover,
+.marketplace-product-card:focus-visible {
+  border-color: rgba(96, 216, 255, 0.55);
+  box-shadow: 0 16px 38px rgba(0, 0, 0, 0.2);
+  transform: translateY(-3px);
+  outline: none;
+}
+
+.marketplace-product-image-frame {
+  position: relative;
+}
+
+.marketplace-product-brand {
+  margin: 0 0 6px;
+  color: var(--accent);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.marketplace-product-category {
+  margin: 7px 0 0;
+  color: var(--muted);
+  font-size: 0.72rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.marketplace-product-details h3 {
+  line-height: 1.35;
+}
+
+.marketplace-product-rating {
+  margin: 9px 0 0;
+  color: #ffd166;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.marketplace-product-price {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+}
+
+.marketplace-product-price strong {
+  font: inherit;
+}
+
+.marketplace-product-price del,
+.marketplace-detail-price del {
+  color: var(--muted);
+  font-size: 0.84rem;
+  font-weight: 400;
+}
+
+.marketplace-product-price strong,
+.marketplace-detail-price strong {
+  color: var(--accent);
+}
+
+.marketplace-discount-badge {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  padding: 7px 10px;
+  border: 1px solid rgba(144, 240, 194, 0.5);
+  border-radius: 999px;
+  background: rgba(7, 20, 31, 0.88);
+  color: var(--accent);
+  font-size: 0.7rem;
+  font-weight: 700;
+}
+
+.marketplace-view-details {
+  margin-top: auto;
+  padding-top: 15px;
+  color: var(--primary);
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.marketplace-product-dialog {
+  width: min(580px, 100vw);
+  height: 100vh;
+  max-height: 100dvh;
+  margin: 0 0 0 auto;
+  padding: 0;
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-right: 0;
+  border-radius: 20px 0 0 20px;
+  background: #0a1620;
+  color: var(--text);
+  box-shadow: -24px 0 70px rgba(0, 0, 0, 0.38);
+}
+
+.marketplace-product-dialog::backdrop {
+  background: rgba(2, 8, 13, 0.72);
+  backdrop-filter: blur(4px);
+}
+
+.marketplace-dialog-heading {
+  position: sticky;
+  z-index: 1;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  background: rgba(10, 22, 32, 0.96);
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.marketplace-dialog-content {
+  padding-bottom: 30px;
+}
+
+.marketplace-detail-image {
+  display: block;
+  width: 100%;
+  max-height: 390px;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  background: var(--bg-soft);
+}
+
+.marketplace-detail-copy {
+  display: grid;
+  gap: 14px;
+  padding: 25px;
+}
+
+.marketplace-detail-copy h2 {
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(1.5rem, 4vw, 2rem);
+}
+
+.marketplace-detail-short-description {
+  margin: 0;
+  color: var(--text);
+  font-size: 1rem;
+  line-height: 1.65;
+}
+
+.marketplace-detail-description {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.75;
+  white-space: pre-line;
+}
+
+.marketplace-detail-price {
+  display: grid;
+  justify-items: start;
+  gap: 3px;
+  margin-top: 5px;
+}
+
+.marketplace-detail-price strong {
+  font-family: "Manrope", sans-serif;
+  font-size: 1.5rem;
+}
+
+.marketplace-detail-copy .primary-btn {
+  justify-self: start;
+  margin-top: 5px;
+}
+
+@media (max-width: 620px) {
+  .marketplace-section {
+    padding-top: 44px;
+  }
+
+  .marketplace-controls {
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+
+  .marketplace-product-dialog {
+    width: 100vw;
+    height: 100dvh;
+    border-radius: 0;
+    border-right: 1px solid var(--line);
+  }
+
+  .marketplace-detail-image {
+    max-height: 42vh;
+  }
+
+  .marketplace-detail-copy {
+    padding: 20px;
+  }
+}

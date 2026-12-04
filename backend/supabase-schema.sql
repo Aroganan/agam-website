@@ -7,6 +7,7 @@ create table if not exists public.admin_users (
 
 alter table public.admin_users enable row level security;
 
+drop policy if exists "Admins can read their own allowlist row" on public.admin_users;
 create policy "Admins can read their own allowlist row"
   on public.admin_users for select to authenticated
   using (user_id = auth.uid());
@@ -20,22 +21,26 @@ create table if not exists public.site_content (
 
 alter table public.site_content enable row level security;
 
+drop policy if exists "Anyone can read published site content" on public.site_content;
 create policy "Anyone can read published site content"
   on public.site_content for select to anon, authenticated
   using (is_published);
 
+drop policy if exists "Admins can read all site content" on public.site_content;
 create policy "Admins can read all site content"
   on public.site_content for select to authenticated
   using (exists (
     select 1 from public.admin_users where user_id = auth.uid()
   ));
 
+drop policy if exists "Admins can create site content" on public.site_content;
 create policy "Admins can create site content"
   on public.site_content for insert to authenticated
   with check (exists (
     select 1 from public.admin_users where user_id = auth.uid()
   ));
 
+drop policy if exists "Admins can update site content" on public.site_content;
 create policy "Admins can update site content"
   on public.site_content for update to authenticated
   using (exists (
@@ -61,16 +66,19 @@ create table if not exists public.enquiries (
 
 alter table public.enquiries enable row level security;
 
+drop policy if exists "Visitors can submit enquiries" on public.enquiries;
 create policy "Visitors can submit enquiries"
   on public.enquiries for insert to anon, authenticated
-  with check (status = 'new');
+  with check (status = 'new' and service_type = '3d-printing');
 
+drop policy if exists "Admins can view enquiries" on public.enquiries;
 create policy "Admins can view enquiries"
   on public.enquiries for select to authenticated
   using (exists (
     select 1 from public.admin_users where user_id = auth.uid()
   ));
 
+drop policy if exists "Admins can update enquiries" on public.enquiries;
 create policy "Admins can update enquiries"
   on public.enquiries for update to authenticated
   using (exists (
@@ -87,10 +95,12 @@ set public = excluded.public,
     file_size_limit = excluded.file_size_limit,
     allowed_mime_types = excluded.allowed_mime_types;
 
+drop policy if exists "Anyone can view site media" on storage.objects;
 create policy "Anyone can view site media"
   on storage.objects for select to anon, authenticated
   using (bucket_id = 'site-media');
 
+drop policy if exists "Admins can upload site media" on storage.objects;
 create policy "Admins can upload site media"
   on storage.objects for insert to authenticated
   with check (
@@ -98,6 +108,7 @@ create policy "Admins can upload site media"
     and exists (select 1 from public.admin_users where user_id = auth.uid())
   );
 
+drop policy if exists "Admins can update site media" on storage.objects;
 create policy "Admins can update site media"
   on storage.objects for update to authenticated
   using (
@@ -105,6 +116,7 @@ create policy "Admins can update site media"
     and exists (select 1 from public.admin_users where user_id = auth.uid())
   );
 
+drop policy if exists "Admins can delete site media" on storage.objects;
 create policy "Admins can delete site media"
   on storage.objects for delete to authenticated
   using (

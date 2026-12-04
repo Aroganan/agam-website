@@ -22,6 +22,28 @@ const enquiryList = document.querySelector('#enquiryList');
 const enquiryStatus = document.querySelector('#enquiryStatus');
 let editingProduct = null;
 
+function formatProductPrice(amount, currency) {
+  return new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'en-LK', {
+    style: 'currency',
+    currency,
+    maximumFractionDigits: 2,
+  }).format(Number(amount));
+}
+
+function toLocalDateTime(value) {
+  if (!value) return '';
+  const date = new Date(value);
+  date.setMinutes(date.getMinutes() - date.getTimezoneOffset());
+  return date.toISOString().slice(0, 16);
+}
+
+function productLoadErrorMessage(error) {
+  if (error.code === '42703' || /column .* does not exist/i.test(error.message)) {
+    return 'Marketplace database needs updating. Run backend/marketplace-enhancements.sql in Supabase, then refresh this page.';
+  }
+  return `Could not load marketplace products: ${error.message}`;
+}
+
 document.querySelectorAll('[data-admin-view]').forEach((button) => {
   button.addEventListener('click', () => {
     const activePanel = adminPanels.find((panel) => panel.id === button.dataset.adminView);
@@ -221,21 +243,15 @@ async function loadGallery() {
 async function loadProducts() {
   const { data, error } = await supabase
     .from('marketplace_products')
-    .select('id, name, description, price_lkr, image_path, is_available, is_published, created_at')
+    .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, is_available, is_published, created_at')
     .order('created_at', { ascending: false });
-  if (error) throw error;
+  if (error) throw new Error(productLoadErrorMessage(error));
 
   productList.replaceChildren();
   if (!data.length) {
     productList.textContent = 'No products added yet.';
     return;
   }
-
-  const formatPrice = new Intl.NumberFormat('en-LK', {
-    style: 'currency',
-    currency: 'LKR',
-    maximumFractionDigits: 2,
-  });
 
   data.forEach((item) => {
     const card = document.createElement('article');
@@ -251,11 +267,22 @@ async function loadProducts() {
     details.className = 'admin-product-details';
     const name = document.createElement('strong');
     name.textContent = item.name;
+    const brand = document.createElement('p');
+    brand.textContent = item.brand || 'No brand set';
+    const category = document.createElement('p');
+    category.textContent = item.category || 'No category';
+    const shortDescription = document.createElement('p');
+    shortDescription.textContent = item.short_description;
     const price = document.createElement('p');
-    price.textContent = formatPrice.format(Number(item.price_lkr));
+    price.textContent = `${formatProductPrice(item.price_amount, item.currency_code)}${Number(item.discount_value) > 0 ? ` · ${item.discount_type === 'percentage' ? `${item.discount_value}%` : formatProductPrice(item.discount_value, item.currency_code)} discount` : ''}`;
     const state = document.createElement('p');
     state.textContent = `${item.is_published ? 'Published' : 'Draft'} · ${item.is_available ? 'Available' : 'Unavailable'}`;
-    details.append(name, price, state);
+    details.append(name, brand, category, shortDescription, price, state);
+    if (item.rating !== null) {
+      const rating = document.createElement('p');
+      rating.textContent = `★ ${Number(item.rating).toFixed(1)}${item.rating_count ? ` · ${item.rating_count} reviews` : ''}`;
+      details.append(rating);
+    }
     if (item.description) {
       const description = document.createElement('p');
       description.textContent = item.description;
@@ -272,8 +299,19 @@ async function loadProducts() {
       editingProduct = item;
       productForm.elements.product_id.value = item.id;
       productForm.elements.name.value = item.name;
+      productForm.elements.brand.value = item.brand || '';
+      productForm.elements.category.value = item.category || '';
+      productForm.elements.short_description.value = item.short_description || '';
       productForm.elements.description.value = item.description;
-      productForm.elements.price_lkr.value = item.price_lkr;
+      productForm.elements.keywords.value = Array.isArray(item.keywords) ? item.keywords.join(', ') : '';
+      productForm.elements.price_amount.value = item.price_amount;
+      productForm.elements.currency_code.value = item.currency_code;
+      productForm.elements.discount_type.value = item.discount_type;
+      productForm.elements.discount_value.value = item.discount_value;
+      productForm.elements.discount_start_at.value = toLocalDateTime(item.discount_start_at);
+      productForm.elements.discount_end_at.value = toLocalDateTime(item.discount_end_at);
+      productForm.elements.rating.value = item.rating ?? '';
+      productForm.elements.rating_count.value = item.rating_count ?? 0;
       productForm.elements.image.value = '';
       productForm.elements.is_available.checked = item.is_available;
       productForm.elements.is_published.checked = item.is_published;
@@ -391,7 +429,7 @@ async function verifyAdmin(user) {
   await Promise.all([
     loadContent().catch((loadError) => showStatus(contentStatus, `Could not load content: ${loadError.message}`, true)),
     loadGallery().catch((loadError) => showStatus(galleryStatus, `Could not load customer photos: ${loadError.message}`, true)),
-    loadProducts().catch((loadError) => showStatus(productStatus, `Could not load marketplace products: ${loadError.message}`, true)),
+    loadProducts().catch((loadError) => showStatus(productStatus, loadError.message, true)),
     loadEnquiries().catch((loadError) => showStatus(enquiryStatus, `Could not load enquiries: ${loadError.message}`, true)),
   ]);
 }
@@ -460,17 +498,49 @@ if (requireConfiguration()) {
     const values = new FormData(productForm);
     const productId = values.get('product_id').trim();
     const productName = values.get('name').trim();
+    const shortDescription = values.get('short_description').trim();
     const imageFile = values.get('image');
     const hasNewImage = imageFile instanceof File && imageFile.size > 0;
-    const price = Number(values.get('price_lkr'));
+    const price = Number(values.get('price_amount'));
+    const discountValue = Number(values.get('discount_value') || 0);
+    const currency = values.get('currency_code');
+    const ratingValue = values.get('rating').trim();
+    const rating = ratingValue ? Number(ratingValue) : null;
+    const ratingCount = Number(values.get('rating_count') || 0);
+    const discountStart = values.get('discount_start_at');
+    const discountEnd = values.get('discount_end_at');
     const previousImagePath = editingProduct?.image_path;
 
     if (!productName) {
       showStatus(productStatus, 'Enter a product name.', true);
       return;
     }
+    if (!shortDescription) {
+      showStatus(productStatus, 'A short description is required for every marketplace product.', true);
+      return;
+    }
     if (!Number.isFinite(price) || price <= 0) {
       showStatus(productStatus, 'Enter a product price greater than zero.', true);
+      return;
+    }
+    if (!Number.isFinite(discountValue) || discountValue < 0 || (values.get('discount_type') === 'percentage' && discountValue > 100)) {
+      showStatus(productStatus, 'Enter a discount from 0 to 100 for percentages, or a non-negative fixed amount.', true);
+      return;
+    }
+    if (values.get('discount_type') === 'fixed' && discountValue > price) {
+      showStatus(productStatus, 'A fixed discount cannot be greater than the product price.', true);
+      return;
+    }
+    if (rating !== null && (!Number.isFinite(rating) || rating < 0 || rating > 5)) {
+      showStatus(productStatus, 'Customer rating must be between 0 and 5.', true);
+      return;
+    }
+    if (!Number.isInteger(ratingCount) || ratingCount < 0) {
+      showStatus(productStatus, 'Review count must be a non-negative whole number.', true);
+      return;
+    }
+    if (discountStart && discountEnd && new Date(discountStart) >= new Date(discountEnd)) {
+      showStatus(productStatus, 'The discount end date must be after its start date.', true);
       return;
     }
     if (hasNewImage && (!['image/jpeg', 'image/png', 'image/webp'].includes(imageFile.type) || imageFile.size > 5 * 1024 * 1024)) {
@@ -496,9 +566,21 @@ if (requireConfiguration()) {
       }
 
       const record = {
-        name: values.get('name').trim(),
+        name: productName,
+        brand: values.get('brand').trim(),
+        category: values.get('category').trim(),
+        short_description: shortDescription,
         description: values.get('description').trim(),
-        price_lkr: price,
+        keywords: values.get('keywords').split(',').map((keyword) => keyword.trim()).filter(Boolean),
+        currency_code: currency,
+        price_amount: price,
+        price_lkr: currency === 'LKR' ? price : null,
+        discount_type: values.get('discount_type'),
+        discount_value: discountValue,
+        discount_start_at: discountStart ? new Date(discountStart).toISOString() : null,
+        discount_end_at: discountEnd ? new Date(discountEnd).toISOString() : null,
+        rating,
+        rating_count: ratingCount,
         is_available: values.has('is_available'),
         is_published: values.has('is_published'),
         updated_at: new Date().toISOString(),
