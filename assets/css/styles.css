@@ -823,7 +823,9 @@ h1, h2, h3, h4 {
 
 .hero-rotating-heading .hero-heading-second-line {
   display: block;
+  height: 1.06em;
   color: inherit;
+  line-height: 1.06;
   white-space: nowrap;
 }
 
@@ -838,7 +840,11 @@ h1, h2, h3, h4 {
 }
 
 .hero-rotating-heading [data-hero-heading-accent] {
+  display: inline-block;
+  min-width: 5.4em;
   color: var(--primary);
+  vertical-align: top;
+  white-space: nowrap;
 }
 
 .hero-intro,
@@ -1491,9 +1497,33 @@ h1, h2, h3, h4 {
 
 .marketplace-product-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 18px;
   margin-top: 24px;
+}
+
+.featured-products-intro {
+  max-width: 560px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  line-height: 1.7;
+}
+
+.featured-product-card {
+  color: inherit;
+  text-decoration: none;
+}
+
+.featured-product-card .marketplace-product-description {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.featured-product-card .marketplace-product-price {
+  margin-top: auto;
+  padding-top: 16px;
 }
 
 .marketplace-product-card {
@@ -2274,6 +2304,13 @@ h1, h2, h3, h4 {
 .printing-hero .primary-btn,
 .about-hero .primary-btn {
   margin-top: 22px;
+}
+
+.printing-hero .compact-hero-cta {
+  min-height: 36px;
+  gap: 10px;
+  padding: 8px 13px;
+  font-size: 0.78rem;
 }
 
 .order-orbit {

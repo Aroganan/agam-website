@@ -44,8 +44,14 @@ when rates change. Estimates are indicative only; actual print time and cost
 may vary after production. Since slower speeds can increase print time, the
 80% speed setting does not necessarily reduce the time-based cost.
 
-The site footer lists the supplied phone and WhatsApp number, email,
-island-wide delivery, and printing location in Moratuwa, Colombo.
+The site footer lists the supplied phone and WhatsApp number, email, and
+island-wide delivery service area.
+
+The public pages include canonical metadata, a sitemap, a robots file, and a
+Google Search Console verification file. Submit `https://agam3dsol.com.lk/sitemap.xml`
+in Search Console after the site is deployed. Run
+`backend/remove-city-location-copy.sql` in Supabase to replace old location
+copy stored in published site content.
 
 The OrcaSlicer engine, derived worker bridge, and printer profiles carry
 AGPL-3.0-or-later notices. Keep `assets/slicer/LICENSE-AGPL-3.0.txt`,
@@ -57,7 +63,9 @@ with `bun run test:slicer-smoke`. To refresh the engine and profiles, use
 and resolves the Ender-3 V3 KE profiles.
 
 The browser also loads Three.js and the DM Sans/Manrope fonts from external
-CDNs.
+CDNs. The Three.js preview libraries are requested only after a visitor selects
+a model, and the 3D viewer renders on demand rather than continuously while
+idle.
 
 ## PCB service status, enquiries and admin
 
@@ -76,8 +84,11 @@ The Marketplace can list products from any category. The admin panel manages
 brand, category, short and full descriptions, search keywords, product rating,
 LKR or USD price, timed percentage or fixed-amount discounts, availability,
 publication and photos. Customers can search, filter and sort listings, open
-the full details in a side panel, and start an order in WhatsApp; the site does
+full details in a centered dialog, and start an order in WhatsApp; the site does
 not take online payments.
+
+The home page also displays the three most recently published Marketplace
+products, with links that open their corresponding product details.
 
 GitHub Pages can continue serving the static HTML/CSS/JavaScript. Supabase
 stores the editable text, enquiries, products and uploaded images; the browser
@@ -107,6 +118,8 @@ enabled.
 5. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
    submissions while preserving existing enquiries. This is safe to run on
    deployments using the previous policy.
+6. Run `backend/remove-city-location-copy.sql` to update previously published
+   service-location text to the island-wide delivery wording.
 6. In Supabase Auth, disable public sign-ups and create/invite an account for
    the site administrator. Copy that user's UUID into `public.admin_users`
    using the SQL editor:

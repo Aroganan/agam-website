@@ -17,7 +17,9 @@ if (heroHeading) {
   const schedule = (callback, delay) => {
     window.setTimeout(() => {
       if (document.hidden) {
-        schedule(callback, delay);
+        document.addEventListener('visibilitychange', () => {
+          if (!document.hidden) callback();
+        }, { once: true });
         return;
       }
       callback();

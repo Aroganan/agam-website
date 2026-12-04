@@ -1,8 +1,9 @@
-import * as THREE from 'three';
-import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { STLLoader } from 'three/addons/loaders/STLLoader.js';
-import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { PRICING } from './pricing-config.js';
+
+let THREE;
+let OrbitControls;
+let STLLoader;
+let OBJLoader;
 
 const form = document.getElementById('slicerForm');
 const jobNameInput = document.getElementById('jobName');
@@ -39,6 +40,8 @@ let currentModel = null;
 let currentModelMetrics = null;
 let originalGeometry = null;
 let originalModelFileName = '';
+let viewerInitializationPromise = null;
+let viewerFrame = 0;
 let scene;
 let camera;
 let renderer;
@@ -296,6 +299,7 @@ function initViewer() {
   controls.enablePan = true;
   controls.minDistance = 1;
   controls.maxDistance = 100;
+  controls.addEventListener('change', scheduleViewerRender);
 
   const container = document.getElementById('viewer');
   const resizeViewer = () => {
@@ -306,22 +310,48 @@ function initViewer() {
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
     if (currentModel) fitModelToView(currentModel);
-    renderer.render(scene, camera);
+    scheduleViewerRender();
   };
 
   resizeViewer();
   resizeObserver = new ResizeObserver(resizeViewer);
   resizeObserver.observe(container);
   window.addEventListener('resize', resizeViewer);
-  renderer.render(scene, camera);
+  scheduleViewerRender();
+}
 
-  const animate = () => {
-    requestAnimationFrame(animate);
+function scheduleViewerRender() {
+  if (viewerFrame || !renderer) return;
+  viewerFrame = requestAnimationFrame(() => {
+    viewerFrame = 0;
     controls.update();
     renderer.render(scene, camera);
-  };
+  });
+}
 
-  animate();
+async function ensureViewerInitialized() {
+  if (renderer) return;
+  if (!viewerInitializationPromise) {
+    viewerInitializationPromise = Promise.all([
+      import('three'),
+      import('three/addons/controls/OrbitControls.js'),
+      import('three/addons/loaders/STLLoader.js'),
+      import('three/addons/loaders/OBJLoader.js'),
+    ]).then(([three, orbitControls, stlLoader, objLoader]) => {
+      THREE = three;
+      OrbitControls = orbitControls.OrbitControls;
+      STLLoader = stlLoader.STLLoader;
+      OBJLoader = objLoader.OBJLoader;
+      initViewer();
+    });
+  }
+
+  try {
+    await viewerInitializationPromise;
+  } catch (error) {
+    viewerInitializationPromise = null;
+    throw error;
+  }
 }
 
 function clearModel() {
@@ -492,7 +522,7 @@ function resetModelOrientation() {
   updateModelStatus();
 }
 
-function handleModelFile(file) {
+async function handleModelFile(file) {
   if (!file) return;
   if (isSlicing) {
     viewerStatus.textContent = 'Cancel the current slice before changing the model.';
@@ -507,6 +537,15 @@ function handleModelFile(file) {
   if (!['stl', 'obj'].includes(extension)) {
     clearModel();
     viewerStatus.textContent = 'Unsupported file type. Choose an STL or OBJ model.';
+    return;
+  }
+
+  viewerStatus.textContent = 'Loading 3D preview tools…';
+  try {
+    await ensureViewerInitialized();
+  } catch (error) {
+    console.error('Unable to load the 3D preview tools:', error);
+    viewerStatus.textContent = 'Unable to load 3D preview tools. Check your connection and try again.';
     return;
   }
 
@@ -920,5 +959,4 @@ fitViewBtn.addEventListener('click', () => {
 resetBtn.addEventListener('click', resetForm);
 slicePreviewBtn.addEventListener('click', toggleSlicePreview);
 
-initViewer();
 resetForm();

@@ -373,6 +373,10 @@ async function loadProducts() {
   categories.forEach((category) => categorySelect.add(new Option(category, category)));
   categorySelect.value = categories.includes(selectedCategory) ? selectedCategory : '';
   renderProducts();
+
+  const requestedProductId = new URLSearchParams(window.location.search).get('product');
+  const requestedProduct = products.find((product) => String(product.id) === requestedProductId);
+  if (requestedProduct) openProductDetails(requestedProduct);
 }
 
 searchInput.addEventListener('input', renderProducts);
