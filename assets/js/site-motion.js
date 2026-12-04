@@ -8,7 +8,7 @@ const heroHeading = document.querySelector('[data-hero-heading]');
 
 if (heroHeading) {
   const accent = heroHeading.querySelector('[data-hero-heading-accent]');
-  const phrases = ['real thing.', 'prototype.', 'custom part.', 'circuit board.'];
+  const phrases = ['real.', 'useful.', 'personal.', 'possible.'];
   let phraseIndex = 0;
   let visibleCharacters = 0;
   const showCharacters = (phrase, count) => {

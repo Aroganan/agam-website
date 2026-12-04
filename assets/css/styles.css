@@ -18,7 +18,7 @@
 
 html {
   scroll-behavior: smooth;
-  scroll-padding-top: 112px;
+  scroll-padding-top: 120px;
 }
 
 html, body {
@@ -2438,7 +2438,7 @@ h1, h2, h3, h4 {
 }
 
 .marketing-page {
-  scroll-padding-top: 100px;
+  scroll-padding-top: 120px;
 }
 
 .marketing-page .page-shell {
@@ -3272,7 +3272,7 @@ h1, h2, h3, h4 {
 
 @media (max-width: 900px) {
   html {
-    scroll-padding-top: 96px;
+    scroll-padding-top: 120px;
   }
 
   .marketing-page .page-shell {
@@ -3577,7 +3577,7 @@ h1, h2, h3, h4 {
 
 .marketplace-section {
   min-height: 65vh;
-  padding-top: 74px;
+  padding-top: 132px;
 }
 
 .pcb-coming-soon-panel {
@@ -3596,6 +3596,10 @@ h1, h2, h3, h4 {
     radial-gradient(ellipse at 50% 0, rgba(0, 179, 255, 0.12), transparent 58%),
     linear-gradient(145deg, rgba(15, 31, 44, 0.94), rgba(7, 20, 31, 0.92));
   text-align: center;
+}
+
+.pcb-coming-soon-page .pcb-coming-soon-panel {
+  margin-top: 132px;
 }
 
 .pcb-coming-soon-panel h1,
@@ -3750,18 +3754,18 @@ h1, h2, h3, h4 {
 }
 
 .marketplace-product-dialog {
-  width: min(580px, 100vw);
-  height: 100vh;
-  max-height: 100dvh;
-  margin: 0 0 0 auto;
+  width: min(820px, calc(100vw - 32px));
+  max-height: 86vh;
+  max-height: min(86dvh, 900px);
+  margin: auto;
   padding: 0;
   overflow: auto;
   border: 1px solid var(--line);
-  border-right: 0;
-  border-radius: 20px 0 0 20px;
+  border-radius: 24px;
   background: #0a1620;
   color: var(--text);
-  box-shadow: -24px 0 70px rgba(0, 0, 0, 0.38);
+  box-shadow: 0 28px 90px rgba(0, 0, 0, 0.55);
+  overscroll-behavior: contain;
 }
 
 .marketplace-product-dialog::backdrop {
@@ -3791,8 +3795,8 @@ h1, h2, h3, h4 {
 .marketplace-detail-image {
   display: block;
   width: 100%;
-  max-height: 390px;
-  aspect-ratio: 4 / 3;
+  max-height: 320px;
+  aspect-ratio: 16 / 8;
   object-fit: cover;
   background: var(--bg-soft);
 }
@@ -3839,9 +3843,100 @@ h1, h2, h3, h4 {
   margin-top: 5px;
 }
 
+.marketplace-detail-section {
+  display: grid;
+  gap: 14px;
+  padding: 22px 25px;
+  border-top: 1px solid var(--line);
+}
+
+.marketplace-detail-section h3 {
+  font-family: "Manrope", sans-serif;
+  font-size: 1rem;
+}
+
+.marketplace-keyword-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.marketplace-keyword {
+  padding: 8px 12px;
+  border: 1px solid rgba(96, 216, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(96, 216, 255, 0.07);
+  color: var(--primary);
+  font: inherit;
+  font-size: 0.78rem;
+  cursor: pointer;
+}
+
+.marketplace-keyword:hover,
+.marketplace-keyword:focus-visible {
+  border-color: var(--primary);
+  background: rgba(96, 216, 255, 0.15);
+}
+
+.marketplace-related-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
+  gap: 10px;
+}
+
+.marketplace-related-product {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  gap: 10px;
+  padding: 8px;
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  background: rgba(255, 255, 255, 0.025);
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.marketplace-related-product:hover,
+.marketplace-related-product:focus-visible {
+  border-color: rgba(96, 216, 255, 0.55);
+  background: rgba(96, 216, 255, 0.07);
+}
+
+.marketplace-related-product img {
+  width: 54px;
+  height: 54px;
+  flex: 0 0 auto;
+  border-radius: 8px;
+  object-fit: cover;
+  background: var(--bg-soft);
+}
+
+.marketplace-related-details {
+  display: grid;
+  min-width: 0;
+  gap: 4px;
+}
+
+.marketplace-related-details strong,
+.marketplace-related-details small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.marketplace-related-details strong {
+  font-size: 0.78rem;
+}
+
+.marketplace-related-details small {
+  color: var(--muted);
+}
+
 @media (max-width: 620px) {
   .marketplace-section {
-    padding-top: 44px;
+    padding-top: 124px;
   }
 
   .marketplace-controls {
@@ -3850,17 +3945,20 @@ h1, h2, h3, h4 {
   }
 
   .marketplace-product-dialog {
-    width: 100vw;
-    height: 100dvh;
-    border-radius: 0;
-    border-right: 1px solid var(--line);
+    width: calc(100vw - 20px);
+    max-height: 90dvh;
+    border-radius: 18px;
   }
 
   .marketplace-detail-image {
-    max-height: 42vh;
+    max-height: 240px;
   }
 
   .marketplace-detail-copy {
     padding: 20px;
+  }
+
+  .marketplace-detail-section {
+    padding: 18px 20px;
   }
 }

@@ -83,6 +83,84 @@ function renderRating(product) {
   return ratingElement;
 }
 
+function renderKeywords(product) {
+  const keywords = Array.isArray(product.keywords) ? product.keywords.filter(Boolean) : [];
+  if (!keywords.length) return null;
+
+  const section = document.createElement('section');
+  section.className = 'marketplace-detail-section';
+  const heading = document.createElement('h3');
+  heading.textContent = 'Explore by keyword';
+  const list = document.createElement('div');
+  list.className = 'marketplace-keyword-list';
+
+  [...new Set(keywords)].forEach((keyword) => {
+    const button = document.createElement('button');
+    button.className = 'marketplace-keyword';
+    button.type = 'button';
+    button.textContent = keyword;
+    button.addEventListener('click', () => {
+      searchInput.value = keyword;
+      categorySelect.value = '';
+      renderProducts();
+      productDialog.close();
+      document.querySelector('#marketplace-products').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+    list.append(button);
+  });
+
+  section.append(heading, list);
+  return section;
+}
+
+function relatedProducts(product) {
+  const keywords = new Set(Array.isArray(product.keywords) ? product.keywords : []);
+  return products
+    .filter((candidate) => candidate.id !== product.id && (
+      (product.category && candidate.category === product.category)
+      || (Array.isArray(candidate.keywords) && candidate.keywords.some((keyword) => keywords.has(keyword)))
+    ))
+    .slice(0, 4);
+}
+
+function renderRelatedProducts(product) {
+  const matches = relatedProducts(product);
+  if (!matches.length) return null;
+
+  const section = document.createElement('section');
+  section.className = 'marketplace-detail-section';
+  const heading = document.createElement('h3');
+  heading.textContent = 'You might also like';
+  const list = document.createElement('div');
+  list.className = 'marketplace-related-list';
+
+  matches.forEach((related) => {
+    const button = document.createElement('button');
+    button.className = 'marketplace-related-product';
+    button.type = 'button';
+    button.setAttribute('aria-label', `View ${related.name}`);
+    const image = document.createElement('img');
+    image.src = supabase.storage.from('site-media').getPublicUrl(related.image_path).data.publicUrl;
+    image.alt = '';
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    const details = document.createElement('span');
+    details.className = 'marketplace-related-details';
+    const name = document.createElement('strong');
+    name.textContent = related.name;
+    const price = document.createElement('small');
+    const discount = activeDiscount(related);
+    price.textContent = formatPrice(discount ? discount.discountedPrice : related.price_amount, related.currency_code);
+    details.append(name, price);
+    button.append(image, details);
+    button.addEventListener('click', () => openProductDetails(related));
+    list.append(button);
+  });
+
+  section.append(heading, list);
+  return section;
+}
+
 function openProductDetails(product) {
   productDialogContent.replaceChildren();
 
@@ -146,13 +224,19 @@ function openProductDetails(product) {
   availability.textContent = product.is_available ? 'Available to order' : 'Currently unavailable';
   content.append(priceBlock, availability, makeOrderLink(product));
   productDialogContent.append(image, content);
-  productDialog.showModal();
+  const keywords = renderKeywords(product);
+  const related = renderRelatedProducts(product);
+  if (keywords) productDialogContent.append(keywords);
+  if (related) productDialogContent.append(related);
+  if (!productDialog.open) productDialog.showModal();
+  productDialog.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
 function renderProduct(product) {
   const card = document.createElement('article');
   card.className = 'marketplace-product-card';
   card.tabIndex = 0;
+  card.setAttribute('role', 'button');
   card.setAttribute('aria-label', `${product.name}, view product details`);
   card.addEventListener('click', () => openProductDetails(product));
   card.addEventListener('keydown', (event) => {
