@@ -97,9 +97,10 @@ and Product JSON-LD in the initial HTML. Older
 Before deploying Marketplace changes, run `npm run generate:product-feeds`.
 This reads published products using the public Supabase key and regenerates
 `sitemap.xml`, `google-merchant-feed.xml`, and the static pages in `products/`.
-Deploy all refreshed files with the site so search crawlers can read product
-content without waiting for JavaScript, and Merchant Center's scheduled fetch
-can retrieve the current feed. Submit
+It also injects static product links into the homepage and marketplace HTML.
+Deploy all refreshed files with the site so search crawlers can discover the
+products and read their content without waiting for JavaScript, and Merchant
+Center's scheduled fetch can retrieve the current feed. Submit
 `https://agam3dsol.com.lk/google-merchant-feed.xml` as a scheduled product
 source in Google Merchant Center, and submit the sitemap in Search Console.
 GitHub Pages serves these as static files; the generator must be run and

@@ -94,6 +94,7 @@ async function loadFeaturedProducts() {
     return;
   }
 
+  productGrid.replaceChildren();
   if (!data.length) {
     productsStatus.textContent = 'New Marketplace products will appear here soon.';
     return;

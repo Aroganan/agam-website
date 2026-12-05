@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildMerchantFeed, buildProductPage, buildSitemap } from './generate-product-feeds.js';
+import {
+  buildMerchantFeed,
+  buildProductPage,
+  buildSitemap,
+  buildStaticProductLinks,
+} from './generate-product-feeds.js';
 
 const product = {
   id: 'product-123',
@@ -20,6 +25,14 @@ test('sitemap contains a shareable URL and last modification date for each produ
 
   assert.match(sitemap, /\/products\/product-123\.html/);
   assert.match(sitemap, /<lastmod>2026-12-01T10:00:00\.000Z<\/lastmod>/);
+});
+
+test('homepage and Marketplace fallback links are static and crawlable', () => {
+  const links = buildStaticProductLinks([product]);
+
+  assert.match(links, /href="https:\/\/agam3dsol\.com\.lk\/products\/product-123\.html"/);
+  assert.match(links, /<h3>USB &amp; C Adapter<\/h3>/);
+  assert.match(links, /A practical adapter\./);
 });
 
 test('Merchant Center feed escapes product text and includes required listing fields', () => {
@@ -43,6 +56,7 @@ test('static product page contains crawlable product content and safe metadata',
 
   assert.match(page, /<title>&lt;Adapter&gt; \| AGAM 3D Solutions<\/title>/);
   assert.match(page, /<h1>&lt;Adapter&gt;<\/h1>/);
+  assert.match(page, /"brand":\{"@type":"Brand","name":"AGAM"\}/);
   assert.match(page, /sizes="48x48" href="\/favicon-48\.png"/);
   assert.match(page, /href="\/favicon\.ico"/);
   assert.match(page, /Works with &lt;USB-C&gt; devices\./);

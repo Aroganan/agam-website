@@ -14,6 +14,7 @@ const marketplaceIntro = document.querySelector('.marketplace-intro');
 const defaultHeading = marketplaceHeading.textContent;
 const defaultIntro = marketplaceIntro.textContent;
 let products = [];
+let productsLoaded = false;
 
 function productImagePaths(product) {
   const paths = Array.isArray(product.image_paths) ? product.image_paths.filter(Boolean) : [];
@@ -421,6 +422,7 @@ function sortProducts(items) {
 }
 
 function renderProducts() {
+  if (!productsLoaded) return;
   const query = searchInput.value.trim().toLocaleLowerCase();
   const selectedCategory = categorySelect.value;
   const filtered = products.filter((product) => {
@@ -472,6 +474,7 @@ async function loadProducts() {
   }
 
   products = data;
+  productsLoaded = true;
   const selectedCategory = categorySelect.value;
   const categories = [...new Set(data.map((product) => product.category).filter(Boolean))]
     .sort((a, b) => a.localeCompare(b));

@@ -1,4 +1,4 @@
-import { mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../assets/js/supabase-config.js';
@@ -116,6 +116,30 @@ function productDescription(product) {
   return sanitizeDescriptionMarkup(product.description || product.short_description || '');
 }
 
+export function buildStaticProductLinks(products) {
+  return products.map((product) => {
+    const image = productImageUrl(product.image_path);
+    const shortDescription = String(product.short_description || '').replace(/\s+/g, ' ').trim();
+    return `<a class="marketplace-product-card" href="${escapeHtml(productUrl(product))}" aria-label="View ${escapeHtml(product.name)} product details">
+  <div class="marketplace-product-image-frame"><img src="${escapeHtml(image)}" alt="${escapeHtml(product.name)}" loading="lazy" decoding="async" /></div>
+  <div class="marketplace-product-details">
+    <h3>${escapeHtml(product.name)}</h3>
+    ${shortDescription ? `<p class="marketplace-product-description">${escapeHtml(shortDescription)}</p>` : ''}
+    <span class="marketplace-view-details">View details →</span>
+  </div>
+</a>`;
+  }).join('\n');
+}
+
+async function updateGeneratedProductLinks(filePath, products) {
+  const source = await readFile(filePath, 'utf8');
+  const markers = /(<!-- GENERATED_PRODUCT_LINKS_START -->)[\s\S]*?(<!-- GENERATED_PRODUCT_LINKS_END -->)/;
+  if (!markers.test(source)) throw new Error(`Missing generated product-link markers in ${path.basename(filePath)}.`);
+  const markup = buildStaticProductLinks(products);
+  const updated = source.replace(markers, (match, start, end) => `${start}\n${markup}\n            ${end}`);
+  await writeFile(filePath, updated, 'utf8');
+}
+
 function validLastModified(value) {
   if (!value) return null;
   const date = new Date(value);
@@ -205,6 +229,7 @@ export function buildProductPage(product) {
       itemCondition: 'https://schema.org/NewCondition',
     },
   };
+  if (product.brand) schema.brand = { '@type': 'Brand', name: product.brand };
   const schemaJson = JSON.stringify(schema).replace(/</g, '\\u003c');
 
   return `<!DOCTYPE html>
@@ -308,13 +333,15 @@ async function generateProductFeeds() {
   await Promise.all([
     writeFile(path.join(OUTPUT_DIR, 'sitemap.xml'), buildSitemap(products), 'utf8'),
     writeFile(path.join(OUTPUT_DIR, 'google-merchant-feed.xml'), buildMerchantFeed(products), 'utf8'),
+    updateGeneratedProductLinks(path.join(OUTPUT_DIR, 'index.html'), products.slice(0, 3)),
+    updateGeneratedProductLinks(path.join(OUTPUT_DIR, 'marketplace.html'), products),
     ...products.map((product) => writeFile(
       path.join(PRODUCT_PAGES_DIR, `${product.id}.html`),
       buildProductPage(product),
       'utf8',
     )),
   ]);
-  console.log(`Generated sitemap.xml, google-merchant-feed.xml and ${products.length} static product pages.`);
+  console.log(`Generated sitemap.xml, Google Merchant feed, ${products.length} product pages, and static homepage/Marketplace links.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
