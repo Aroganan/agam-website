@@ -221,7 +221,9 @@ export function buildProductPage(product) {
     <meta property="og:image" content="${escapeHtml(images[0] || '')}" />
     <meta name="twitter:card" content="summary_large_image" />
     <title>${escapeHtml(product.name)} | AGAM 3D Solutions</title>
-    <link rel="icon" type="image/png" href="../Images/Agam_Logo.png" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="stylesheet" href="../assets/css/styles.css?v=11" />
     <script type="application/ld+json">${schemaJson}</script>
   </head>
