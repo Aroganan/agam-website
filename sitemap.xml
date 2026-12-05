@@ -1,24 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://agam3dsol.com.lk/</loc></url>
+  <url><loc>https://agam3dsol.com.lk/printing.html</loc></url>
+  <url><loc>https://agam3dsol.com.lk/marketplace.html</loc></url>
+  <url><loc>https://agam3dsol.com.lk/pcb.html</loc></url>
+  <url><loc>https://agam3dsol.com.lk/order.html</loc></url>
+  <url><loc>https://agam3dsol.com.lk/pcb-order.html</loc></url>
+  <url><loc>https://agam3dsol.com.lk/about.html</loc></url>
+  <url><loc>https://agam3dsol.com.lk/contact.html</loc></url>
   <url>
-    <loc>https://agam3dsol.com.lk/</loc>
+    <loc>https://agam3dsol.com.lk/marketplace.html?product=8279ca48-70e1-4c7f-a8e0-4898e5f59b9b</loc>
+    <lastmod>2026-12-05T00:13:36.087Z</lastmod>
   </url>
   <url>
-    <loc>https://agam3dsol.com.lk/printing.html</loc>
+    <loc>https://agam3dsol.com.lk/marketplace.html?product=cfda0ae3-0f83-4d08-a19a-8b1ba0689b74</loc>
+    <lastmod>2026-12-05T00:19:09.819Z</lastmod>
   </url>
   <url>
-    <loc>https://agam3dsol.com.lk/marketplace.html</loc>
+    <loc>https://agam3dsol.com.lk/marketplace.html?product=95267fbe-f685-4e97-91ed-c695b21591d5</loc>
+    <lastmod>2026-12-05T00:16:13.114Z</lastmod>
   </url>
   <url>
-    <loc>https://agam3dsol.com.lk/pcb.html</loc>
-  </url>
-  <url>
-    <loc>https://agam3dsol.com.lk/order.html</loc>
-  </url>
-  <url>
-    <loc>https://agam3dsol.com.lk/about.html</loc>
-  </url>
-  <url>
-    <loc>https://agam3dsol.com.lk/contact.html</loc>
+    <loc>https://agam3dsol.com.lk/marketplace.html?product=802c3a6b-0c74-4327-b6f2-4cfa204e0490</loc>
+    <lastmod>2026-12-05T00:16:25.281Z</lastmod>
   </url>
 </urlset>

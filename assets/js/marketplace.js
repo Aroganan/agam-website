@@ -38,6 +38,69 @@ function activeDiscount(product, now = Date.now()) {
   return discountedPrice < originalPrice ? { originalPrice, discountedPrice } : null;
 }
 
+function productUrl(product) {
+  const url = new URL('marketplace.html', window.location.href);
+  url.searchParams.set('product', product.id);
+  return url;
+}
+
+function setMetaContent(selector, content, attribute = 'content') {
+  const element = document.querySelector(selector);
+  if (element) element.setAttribute(attribute, content);
+}
+
+function updateProductMetadata(product) {
+  const url = productUrl(product);
+  const image = supabase.storage.from('site-media').getPublicUrl(product.image_path).data.publicUrl;
+  const description = (product.short_description || product.description || `Shop ${product.name} from AGAM 3D Solutions in Sri Lanka.`)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+  const discount = activeDiscount(product);
+  const offer = {
+    '@type': 'Offer',
+    url: url.toString(),
+    priceCurrency: product.currency_code,
+    price: (discount ? discount.discountedPrice : Number(product.price_amount)).toFixed(2),
+    availability: `https://schema.org/${product.is_available ? 'InStock' : 'OutOfStock'}`,
+    itemCondition: 'https://schema.org/NewCondition',
+  };
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: product.description || product.short_description,
+    image: [image],
+    sku: String(product.id),
+    offers: offer,
+  };
+  if (product.brand) schema.brand = { '@type': 'Brand', name: product.brand };
+  if (Number.isFinite(Number(product.rating)) && Number(product.rating_count) > 0) {
+    schema.aggregateRating = {
+      '@type': 'AggregateRating',
+      ratingValue: Number(product.rating),
+      reviewCount: Number(product.rating_count),
+    };
+  }
+
+  document.title = `${product.name} – Price in Sri Lanka | AGAM 3D Solutions`;
+  setMetaContent('meta[name="description"]', description);
+  setMetaContent('link[rel="canonical"]', url.toString(), 'href');
+  setMetaContent('meta[property="og:title"]', document.title);
+  setMetaContent('meta[property="og:description"]', description);
+  setMetaContent('meta[property="og:url"]', url.toString());
+  setMetaContent('meta[property="og:image"]', image);
+
+  let structuredData = document.querySelector('script[data-product-schema]');
+  if (!structuredData) {
+    structuredData = document.createElement('script');
+    structuredData.type = 'application/ld+json';
+    structuredData.dataset.productSchema = '';
+    document.head.append(structuredData);
+  }
+  structuredData.textContent = JSON.stringify(schema);
+}
+
 function buildWhatsAppOrderLink(product) {
   const configuredLink = document.querySelector('[data-content-href="contact.whatsapp.href"]');
   const baseUrl = configuredLink instanceof HTMLAnchorElement
@@ -135,10 +198,10 @@ function renderRelatedProducts(product) {
   list.className = 'marketplace-related-list';
 
   matches.forEach((related) => {
-    const button = document.createElement('button');
-    button.className = 'marketplace-related-product';
-    button.type = 'button';
-    button.setAttribute('aria-label', `View ${related.name}`);
+    const link = document.createElement('a');
+    link.className = 'marketplace-related-product';
+    link.href = productUrl(related).toString();
+    link.setAttribute('aria-label', `View ${related.name}`);
     const image = document.createElement('img');
     image.src = supabase.storage.from('site-media').getPublicUrl(related.image_path).data.publicUrl;
     image.alt = '';
@@ -152,9 +215,8 @@ function renderRelatedProducts(product) {
     const discount = activeDiscount(related);
     price.textContent = formatPrice(discount ? discount.discountedPrice : related.price_amount, related.currency_code);
     details.append(name, price);
-    button.append(image, details);
-    button.addEventListener('click', () => openProductDetails(related));
-    list.append(button);
+    link.append(image, details);
+    list.append(link);
   });
 
   section.append(heading, list);
@@ -233,18 +295,10 @@ function openProductDetails(product) {
 }
 
 function renderProduct(product) {
-  const card = document.createElement('article');
+  const card = document.createElement('a');
   card.className = 'marketplace-product-card';
-  card.tabIndex = 0;
-  card.setAttribute('role', 'button');
-  card.setAttribute('aria-label', `${product.name}, view product details`);
-  card.addEventListener('click', () => openProductDetails(product));
-  card.addEventListener('keydown', (event) => {
-    if (event.target === card && (event.key === 'Enter' || event.key === ' ')) {
-      event.preventDefault();
-      openProductDetails(product);
-    }
-  });
+  card.href = productUrl(product).toString();
+  card.setAttribute('aria-label', `View ${product.name} product details`);
 
   const imageFrame = document.createElement('div');
   imageFrame.className = 'marketplace-product-image-frame';
@@ -376,7 +430,10 @@ async function loadProducts() {
 
   const requestedProductId = new URLSearchParams(window.location.search).get('product');
   const requestedProduct = products.find((product) => String(product.id) === requestedProductId);
-  if (requestedProduct) openProductDetails(requestedProduct);
+  if (requestedProduct) {
+    updateProductMetadata(requestedProduct);
+    openProductDetails(requestedProduct);
+  }
 }
 
 searchInput.addEventListener('input', renderProducts);

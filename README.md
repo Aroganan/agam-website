@@ -88,7 +88,20 @@ full details in a centered dialog, and start an order in WhatsApp; the site does
 not take online payments.
 
 The home page also displays the three most recently published Marketplace
-products, with links that open their corresponding product details.
+products. Product cards link to shareable `marketplace.html?product=<id>` URLs;
+opening one loads product details and adds product-specific title, description,
+canonical URL, Open Graph metadata and Product JSON-LD.
+
+Before deploying Marketplace changes, run `npm run generate:product-feeds`.
+This reads published products using the public Supabase key and regenerates
+`sitemap.xml` plus `google-merchant-feed.xml`. Deploy the refreshed files with
+the site so new products are discoverable and Merchant Center's scheduled
+fetch can retrieve the current feed. Submit
+`https://agam3dsol.com.lk/google-merchant-feed.xml` as a scheduled product
+source in Google Merchant Center, and submit the sitemap in Search Console.
+GitHub Pages serves these as static files; the generator must be run and
+deployed again after product changes. It never uses a Supabase service-role
+key.
 
 GitHub Pages can continue serving the static HTML/CSS/JavaScript. Supabase
 stores the editable text, enquiries, products and uploaded images; the browser

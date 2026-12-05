@@ -5,6 +5,8 @@
   "scripts": {
     "build:slicer-worker": "bun build assets/js/slicer/slicer.worker.ts --target browser --outfile assets/js/slicer-worker.js",
     "stage:slicer-assets": "bun ./scripts/stage-slicer-assets.ts",
+    "generate:product-feeds": "node ./scripts/generate-product-feeds.js",
+    "test:product-feeds": "node --test scripts/generate-product-feeds.test.js",
     "test:slicer-smoke": "bun ./scripts/slicer-smoke-test.ts",
     "test:slicer-preview": "bun test scripts/slicer-preview.test.ts"
   }
