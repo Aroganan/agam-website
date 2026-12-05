@@ -94,3 +94,24 @@ test('merchant feed and static page include up to five gallery photos', () => {
   assert.equal((feed.match(/<g:additional_image_link>/g) || []).length, 4);
   assert.doesNotMatch(page, /ignored\.png/);
 });
+
+test('product pages show category-related products and centered image controls', () => {
+  const related = {
+    ...product,
+    id: 'product-456',
+    name: 'USB-C Audio Adapter',
+    category: 'Adapters',
+    image_path: 'products/audio.png',
+  };
+  const page = buildProductPage({
+    ...product,
+    category: 'Adapters',
+    image_paths: [product.image_path, 'products/side.png'],
+  }, [product, related]);
+
+  assert.match(page, /class="seo-product-image-stage"/);
+  assert.match(page, /class="seo-product-thumbnail"[^>]+aria-pressed="false"/);
+  assert.match(page, /More in Adapters/);
+  assert.match(page, /USB-C Audio Adapter/);
+  assert.match(page, /href="https:\/\/agam3dsol\.com\.lk\/products\/product-456\.html"/);
+});

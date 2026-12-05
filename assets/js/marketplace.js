@@ -54,7 +54,13 @@ function activeDiscount(product, now = Date.now()) {
 }
 
 function productUrl(product) {
-  return new URL(`products/${encodeURIComponent(product.id)}.html`, window.location.href);
+  const url = new URL('marketplace.html', window.location.href);
+  url.searchParams.set('product', product.id);
+  return url;
+}
+
+function canonicalProductUrl(product) {
+  return new URL(`/products/${encodeURIComponent(product.id)}.html`, window.location.origin);
 }
 
 function setMetaContent(selector, content, attribute = 'content') {
@@ -63,7 +69,7 @@ function setMetaContent(selector, content, attribute = 'content') {
 }
 
 function updateProductMetadata(product) {
-  const url = productUrl(product);
+  const url = canonicalProductUrl(product);
   const imagePaths = productImagePaths(product);
   const images = imagePaths.map(publicImageUrl);
   const description = (product.short_description || richHtmlToText(product.description) || `Shop ${product.name} from AGAM 3D Solutions in Sri Lanka.`)
@@ -105,7 +111,7 @@ function updateProductMetadata(product) {
   setMetaContent('meta[property="og:title"]', document.title);
   setMetaContent('meta[property="og:description"]', description);
   setMetaContent('meta[property="og:url"]', url.toString());
-  setMetaContent('meta[property="og:image"]', image);
+  setMetaContent('meta[property="og:image"]', images[0] || '');
 
   let structuredData = document.querySelector('script[data-product-schema]');
   if (!structuredData) {

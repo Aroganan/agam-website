@@ -200,7 +200,37 @@ export function buildMerchantFeed(products) {
   ].join('\n');
 }
 
-export function buildProductPage(product) {
+function relatedProducts(product, catalog) {
+  const keywords = new Set(Array.isArray(product.keywords) ? product.keywords : []);
+  const others = catalog.filter((candidate) => candidate.id !== product.id);
+  const related = others.filter((candidate) => (
+    (product.category && candidate.category === product.category)
+    || (Array.isArray(candidate.keywords) && candidate.keywords.some((keyword) => keywords.has(keyword)))
+  ));
+  return (related.length ? related : others).slice(0, 4);
+}
+
+function buildRelatedProducts(product, catalog) {
+  const related = relatedProducts(product, catalog);
+  if (!related.length) return '';
+
+  const heading = product.category
+    ? `More in ${product.category}`
+    : 'You might also like';
+  const items = related.map((candidate) => (
+    `<a class="marketplace-related-product" href="${escapeHtml(productUrl(candidate))}" aria-label="View ${escapeHtml(candidate.name)}">
+  <img src="${escapeHtml(productImageUrl(candidate.image_path))}" alt="" loading="lazy" decoding="async" />
+  <span class="marketplace-related-details"><strong>${escapeHtml(candidate.name)}</strong><small>${escapeHtml(candidate.category || 'AGAM Marketplace')}</small></span>
+</a>`
+  )).join('\n');
+
+  return `<section class="seo-product-related" aria-labelledby="related-products-heading">
+  <h2 id="related-products-heading">${escapeHtml(heading)}</h2>
+  <div class="marketplace-related-list">${items}</div>
+</section>`;
+}
+
+export function buildProductPage(product, catalog = [product]) {
   const images = productImagePaths(product).map(productImageUrl);
   const description = String(product.short_description || plainDescriptionText(product.description) || `Shop ${product.name} from AGAM 3D Solutions in Sri Lanka.`)
     .replace(/\s+/g, ' ')
@@ -210,9 +240,14 @@ export function buildProductPage(product) {
   const canonical = productUrl(product);
   const orderUrl = new URL('/marketplace.html', SITE_URL);
   orderUrl.searchParams.set('product', product.id);
-  const imageMarkup = images.map((image, index) => (
-    `<img src="${escapeHtml(image)}" alt="${escapeHtml(product.name)}${index ? ` — image ${index + 1}` : ''}"${index ? ' loading="lazy"' : ''} />`
-  )).join('\n          ');
+  const thumbnailsMarkup = images.length > 1
+    ? `<div class="seo-product-thumbnails" role="group" aria-label="More product images">
+${images.map((image, index) => `<button class="seo-product-thumbnail" type="button" data-product-image="${escapeHtml(image)}" data-product-alt="${escapeHtml(`${product.name} image ${index + 1}`)}" aria-label="Show product image ${index + 1}" aria-pressed="${index === 0}">
+  <img src="${escapeHtml(image)}" alt="" loading="lazy" decoding="async" />
+</button>`).join('\n')}
+</div>`
+    : '';
+  const relatedMarkup = buildRelatedProducts(product, catalog);
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -230,6 +265,7 @@ export function buildProductPage(product) {
     },
   };
   if (product.brand) schema.brand = { '@type': 'Brand', name: product.brand };
+  if (product.category) schema.category = product.category;
   const schemaJson = JSON.stringify(schema).replace(/</g, '\\u003c');
 
   return `<!DOCTYPE html>
@@ -249,14 +285,19 @@ export function buildProductPage(product) {
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
     <link rel="shortcut icon" href="/favicon.ico" />
-    <link rel="stylesheet" href="../assets/css/styles.css?v=11" />
+    <link rel="stylesheet" href="../assets/css/styles.css?v=12" />
     <script type="application/ld+json">${schemaJson}</script>
   </head>
   <body class="marketing-page">
     <main class="seo-product-page">
-      <a class="secondary-btn" href="../marketplace.html">← Back to Marketplace</a>
+      <a class="seo-product-back" href="../marketplace.html">← Back to Marketplace</a>
       <article>
-        <div class="seo-product-gallery">${imageMarkup}</div>
+        <section class="seo-product-gallery" aria-label="Product images">
+          <div class="seo-product-image-stage">
+            <img class="seo-product-main-image" data-product-main-image src="${escapeHtml(images[0] || '')}" alt="${escapeHtml(product.name)}" decoding="async" />
+          </div>
+${thumbnailsMarkup ? `          ${thumbnailsMarkup}\n` : ''}
+        </section>
         <div class="seo-product-copy">
           <p class="eyebrow">AGAM Marketplace</p>
           <h1>${escapeHtml(product.name)}</h1>
@@ -268,7 +309,9 @@ export function buildProductPage(product) {
           <a class="primary-btn link-btn" href="${escapeHtml(orderUrl.toString())}">${product.is_available ? 'Order on WhatsApp' : 'Ask about availability'}</a>
         </div>
       </article>
+      ${relatedMarkup}
     </main>
+    <script type="module" src="../assets/js/product-page.js?v=1"></script>
   </body>
 </html>
 `;
@@ -292,7 +335,7 @@ async function fetchPublishedProducts() {
       'Range-Unit': 'items',
       Range: `${offset}-${offset + PAGE_SIZE - 1}`,
     };
-    const fields = 'id,name,brand,short_description,description,price_amount,currency_code,image_path,is_available,created_at,updated_at';
+    const fields = 'id,name,brand,category,short_description,description,keywords,price_amount,currency_code,image_path,is_available,created_at,updated_at';
     url.searchParams.set('select', galleryFieldAvailable ? `${fields},image_paths` : fields);
 
     let response = await fetch(url, { headers: requestHeaders });
@@ -337,7 +380,7 @@ async function generateProductFeeds() {
     updateGeneratedProductLinks(path.join(OUTPUT_DIR, 'marketplace.html'), products),
     ...products.map((product) => writeFile(
       path.join(PRODUCT_PAGES_DIR, `${product.id}.html`),
-      buildProductPage(product),
+      buildProductPage(product, products),
       'utf8',
     )),
   ]);

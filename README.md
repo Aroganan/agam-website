@@ -89,23 +89,24 @@ full details in a centered dialog, and start an order in WhatsApp; the site does
 not take online payments.
 
 The home page also displays the three most recently published Marketplace
-products. Product cards link to generated `/products/<id>.html` pages containing
-the product title, description, price, gallery, canonical/Open Graph metadata
-and Product JSON-LD in the initial HTML. Older
-`marketplace.html?product=<id>` links still open the interactive product dialog.
+products. Product cards open the live product detail dialog immediately, and
+generated `/products/<id>.html` pages provide crawlable product content,
+related products, a gallery, canonical/Open Graph metadata and Product JSON-LD.
 
-Before deploying Marketplace changes, run `npm run generate:product-feeds`.
-This reads published products using the public Supabase key and regenerates
-`sitemap.xml`, `google-merchant-feed.xml`, and the static pages in `products/`.
-It also injects static product links into the homepage and marketplace HTML.
-Deploy all refreshed files with the site so search crawlers can discover the
-products and read their content without waiting for JavaScript, and Merchant
-Center's scheduled fetch can retrieve the current feed. Submit
+The `Publish Marketplace Pages` GitHub Actions workflow refreshes the product
+pages, static homepage and Marketplace links, sitemap and Merchant Center feed
+hourly from published Supabase products, then deploys the complete static site
+to GitHub Pages. It uses only the public Supabase key and does not commit
+database content or require a service-role key. To enable automatic publishing,
+set the repository's **Settings → Pages → Build and deployment → Source** to
+**GitHub Actions** once. The workflow can also be started manually from the
+Actions tab. Newly added products appear in the live catalog immediately; the
+generated search pages and sitemap are refreshed on the next scheduled run.
+Submit
 `https://agam3dsol.com.lk/google-merchant-feed.xml` as a scheduled product
 source in Google Merchant Center, and submit the sitemap in Search Console.
-GitHub Pages serves these as static files; the generator must be run and
-deployed again after product changes. It never uses a Supabase service-role
-key.
+Google controls when pages are crawled and indexed; publishing and sitemap
+discovery cannot guarantee search placement.
 
 GitHub Pages can continue serving the static HTML/CSS/JavaScript. Supabase
 stores the editable text, enquiries, products and uploaded images; the browser

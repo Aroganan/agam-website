@@ -28,7 +28,9 @@ function activeDiscount(product, now = Date.now()) {
 function renderProduct(product) {
   const link = document.createElement('a');
   link.className = 'marketplace-product-card featured-product-card';
-  link.href = new URL(`products/${encodeURIComponent(product.id)}.html`, window.location.href).toString();
+  const productUrl = new URL('marketplace.html', window.location.href);
+  productUrl.searchParams.set('product', product.id);
+  link.href = productUrl.toString();
   link.setAttribute('aria-label', `View ${product.name} in the Marketplace`);
 
   const imageFrame = document.createElement('div');
