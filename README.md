@@ -20,7 +20,7 @@ The printing page previews STL/OBJ files and performs a real OrcaSlicer 2.5.0
 slice in a single browser worker. It uses the Ender-3 V3 KE, 0.4 mm nozzle,
 0.20 mm Standard profile and Orca filament presets for PLA, PETG, and ABS.
 The controls apply infill, wall count, and normal/tree/no-support options; print
-speed is set to 80% of the profile defaults. “Lay on face” lets a customer pick
+speed uses 100% of the profile defaults. “Lay on face” lets a customer pick
 a model face and orient it on the bed before slicing. After slicing, “Show sliced
 view” displays model paths in cyan and generated support paths in orange in a
 separate interactive 3D preview. The model preview color setting is visual only
@@ -37,12 +37,13 @@ million triangles to protect browser resources. Very large jobs may not be
 suitable for older phones.
 
 Estimated cost is calculated from OrcaSlicer's reported filament weight and
-print time, plus configured setup costs. The current rates in
+print time, plus configured setup costs. LKR amounts above 1,200 are presented
+as an approximate range with a 500 LKR spread (±250 LKR); customers should
+confirm the final quote with AGAM. The current rates in
 `assets/js/pricing-config.js` are LKR 4,700/kg for PLA and PETG, LKR 5,000/kg
 for ABS, LKR 280 per printer hour, and no separate setup fee. Update that file
-when rates change. Estimates are indicative only; actual print time and cost
-may vary after production. Since slower speeds can increase print time, the
-80% speed setting does not necessarily reduce the time-based cost.
+when rates change. The estimator uses 100% profile speed. Actual print time
+and cost may vary after production.
 
 The site footer lists the supplied phone and WhatsApp number, email, and
 island-wide delivery service area.
@@ -88,15 +89,17 @@ full details in a centered dialog, and start an order in WhatsApp; the site does
 not take online payments.
 
 The home page also displays the three most recently published Marketplace
-products. Product cards link to shareable `marketplace.html?product=<id>` URLs;
-opening one loads product details and adds product-specific title, description,
-canonical URL, Open Graph metadata and Product JSON-LD.
+products. Product cards link to generated `/products/<id>.html` pages containing
+the product title, description, price, gallery, canonical/Open Graph metadata
+and Product JSON-LD in the initial HTML. Older
+`marketplace.html?product=<id>` links still open the interactive product dialog.
 
 Before deploying Marketplace changes, run `npm run generate:product-feeds`.
 This reads published products using the public Supabase key and regenerates
-`sitemap.xml` plus `google-merchant-feed.xml`. Deploy the refreshed files with
-the site so new products are discoverable and Merchant Center's scheduled
-fetch can retrieve the current feed. Submit
+`sitemap.xml`, `google-merchant-feed.xml`, and the static pages in `products/`.
+Deploy all refreshed files with the site so search crawlers can read product
+content without waiting for JavaScript, and Merchant Center's scheduled fetch
+can retrieve the current feed. Submit
 `https://agam3dsol.com.lk/google-merchant-feed.xml` as a scheduled product
 source in Google Merchant Center, and submit the sitemap in Search Console.
 GitHub Pages serves these as static files; the generator must be run and
@@ -126,8 +129,9 @@ enabled.
 3. Run `backend/marketplace-migration.sql` in the same SQL editor. It creates
    the products table and admin-only management policies for the Marketplace.
 4. Run `backend/marketplace-enhancements.sql` after the marketplace migration.
-   This adds the expanded product fields and preserves existing product prices
-   and descriptions. Run it when upgrading an existing deployment too.
+   This adds the expanded product fields and five-image gallery, preserves
+   existing product prices and descriptions, and backfills each current main
+   image. Run it when upgrading an existing deployment too.
 5. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
    submissions while preserving existing enquiries. This is safe to run on
    deployments using the previous policy.
@@ -143,7 +147,8 @@ enabled.
 8. Open `/admin/` on the deployed site and sign in. Use the content keys
    marked with `data-content` or `data-content-image` in the HTML when adding
    or editing displayed content. Gallery and product image uploads are limited
-   to JPEG, PNG or WebP files up to 5 MB.
+   to JPEG, PNG or WebP files up to 5 MB each. Marketplace product photos are
+   recommended at 1200 × 900 px (4:3) and up to five may be uploaded per product.
 
 Products can be removed from the admin panel with **Delete**, which also
 removes the stored product photo. For a database-only removal in the Supabase

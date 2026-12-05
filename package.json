@@ -7,6 +7,7 @@
     "stage:slicer-assets": "bun ./scripts/stage-slicer-assets.ts",
     "generate:product-feeds": "node ./scripts/generate-product-feeds.js",
     "test:product-feeds": "node --test scripts/generate-product-feeds.test.js",
+    "test:pricing": "node --test scripts/pricing-config.test.js",
     "test:slicer-smoke": "bun ./scripts/slicer-smoke-test.ts",
     "test:slicer-preview": "bun test scripts/slicer-preview.test.ts"
   }

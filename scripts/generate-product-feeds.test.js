@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { buildMerchantFeed, buildSitemap } from './generate-product-feeds.js';
+import { buildMerchantFeed, buildProductPage, buildSitemap } from './generate-product-feeds.js';
 
 const product = {
   id: 'product-123',
@@ -18,7 +18,7 @@ const product = {
 test('sitemap contains a shareable URL and last modification date for each product', () => {
   const sitemap = buildSitemap([product]);
 
-  assert.match(sitemap, /marketplace\.html\?product=product-123/);
+  assert.match(sitemap, /\/products\/product-123\.html/);
   assert.match(sitemap, /<lastmod>2026-12-01T10:00:00\.000Z<\/lastmod>/);
 });
 
@@ -27,8 +27,54 @@ test('Merchant Center feed escapes product text and includes required listing fi
 
   assert.match(feed, /<g:title>USB &amp; C Adapter<\/g:title>/);
   assert.match(feed, /<g:description>Works with &lt;USB-C&gt; devices\.<\/g:description>/);
-  assert.match(feed, /<g:link>https:\/\/agam3dsol\.com\.lk\/marketplace\.html\?product=product-123<\/g:link>/);
+  assert.match(feed, /<g:link>https:\/\/agam3dsol\.com\.lk\/products\/product-123\.html<\/g:link>/);
   assert.match(feed, /<g:image_link>https:\/\/[^<]+\/storage\/v1\/object\/public\/site-media\/products\/adapter%20image\.png<\/g:image_link>/);
   assert.match(feed, /<g:availability>in_stock<\/g:availability>/);
   assert.match(feed, /<g:price>1200\.00 LKR<\/g:price>/);
+});
+
+test('static product page contains crawlable product content and safe metadata', () => {
+  const page = buildProductPage({
+    ...product,
+    name: '<Adapter>',
+    description: 'Works with <USB-C> devices.',
+    is_available: false,
+  });
+
+  assert.match(page, /<title>&lt;Adapter&gt; \| AGAM 3D Solutions<\/title>/);
+  assert.match(page, /<h1>&lt;Adapter&gt;<\/h1>/);
+  assert.match(page, /Works with &lt;USB-C&gt; devices\./);
+  assert.match(page, /https:\/\/schema\.org\/OutOfStock/);
+  assert.match(page, /<link rel="canonical" href="https:\/\/agam3dsol\.com\.lk\/products\/product-123\.html"/);
+  assert.doesNotMatch(page, /<script>alert/);
+});
+
+test('static descriptions preserve supported formatting while removing unsafe markup', () => {
+  const page = buildProductPage({
+    ...product,
+    description: '<p style="text-align:center;line-height:1.8" onclick="alert(1)"><strong>Bold</strong><script>alert(2)</script></p>',
+  });
+
+  assert.match(page, /<p style="line-height:1\.8;text-align:center"><strong>Bold<\/strong><\/p>/);
+  assert.doesNotMatch(page, /onclick|alert\(1\)|alert\(2\)/);
+});
+
+test('merchant feed and static page include up to five gallery photos', () => {
+  const galleryProduct = {
+    ...product,
+    image_paths: [
+      product.image_path,
+      'products/side.png',
+      'products/back.png',
+      'products/detail.png',
+      'products/packaging.png',
+      'products/ignored.png',
+    ],
+  };
+  const feed = buildMerchantFeed([galleryProduct]);
+  const page = buildProductPage(galleryProduct);
+
+  assert.equal((page.match(/<img src=/g) || []).length, 5);
+  assert.equal((feed.match(/<g:additional_image_link>/g) || []).length, 4);
+  assert.doesNotMatch(page, /ignored\.png/);
 });

@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises';
+import { mkdir, readdir, unlink, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../assets/js/supabase-config.js';
@@ -16,6 +16,7 @@ const PAGE_PATHS = [
 ];
 const PAGE_SIZE = 1000;
 const OUTPUT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PRODUCT_PAGES_DIR = path.join(OUTPUT_DIR, 'products');
 
 function escapeXml(value) {
   return String(value ?? '')
@@ -27,17 +28,92 @@ function escapeXml(value) {
 }
 
 function productUrl(product) {
-  const url = new URL('/marketplace.html', SITE_URL);
-  url.searchParams.set('product', product.id);
-  return url.toString();
+  return new URL(`/products/${encodeURIComponent(product.id)}.html`, SITE_URL).toString();
 }
 
-function productImageUrl(product) {
-  const imagePath = String(product.image_path)
+function productImageUrl(imagePath) {
+  const encodedPath = String(imagePath)
     .split('/')
     .map(encodeURIComponent)
     .join('/');
-  return `${SUPABASE_URL}/storage/v1/object/public/site-media/${imagePath}`;
+  return `${SUPABASE_URL}/storage/v1/object/public/site-media/${encodedPath}`;
+}
+
+function productImagePaths(product) {
+  const paths = Array.isArray(product.image_paths) ? product.image_paths.filter(Boolean) : [];
+  return [...new Set([product.image_path, ...paths].filter(Boolean))].slice(0, 5);
+}
+
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function decodeHtmlEntities(value) {
+  const named = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
+  return String(value).replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi, (entity, code) => {
+    if (code[0] !== '#') return named[code.toLowerCase()] ?? entity;
+    const number = code[1].toLowerCase() === 'x'
+      ? Number.parseInt(code.slice(2), 16)
+      : Number.parseInt(code.slice(1), 10);
+    return Number.isInteger(number) && number >= 0 && number <= 0x10ffff
+      ? String.fromCodePoint(number)
+      : entity;
+  });
+}
+
+function sanitizeDescriptionMarkup(value) {
+  const input = String(value ?? '').replace(/<(script|style|iframe|object|svg|math)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+  const allowed = new Set(['p', 'div', 'br', 'strong', 'b', 'em', 'i', 'u', 's', 'strike', 'del', 'ul', 'ol', 'li', 'h3', 'h4', 'span']);
+  const tags = /<\/?[a-z][^>]*>/gi;
+  let output = '';
+  let offset = 0;
+  let match;
+  while ((match = tags.exec(input))) {
+    output += escapeHtml(decodeHtmlEntities(input.slice(offset, match.index)));
+    const parts = match[0].match(/^<(\/)?([a-z][\w-]*)(?:\s+([^>]*))?\s*\/?>$/i);
+    const name = parts?.[2].toLowerCase();
+    if (!parts || !allowed.has(name)) {
+      output += escapeHtml(decodeHtmlEntities(match[0]));
+    } else if (name === 'span' && !parts[1]) {
+      const style = parts[3]?.match(/(?:^|\s)style\s*=\s*["']([^"']*)["']/i)?.[1] || '';
+      const fontSize = style.match(/(?:^|;)\s*font-size\s*:\s*(12|14|16|18|20|24|28|32)px\s*(?:;|$)/i)?.[1];
+      output += fontSize ? `<span style="font-size:${fontSize}px">` : '<span>';
+    } else if (['p', 'div', 'li', 'h3', 'h4'].includes(name) && !parts[1]) {
+      const style = parts[3]?.match(/(?:^|\s)style\s*=\s*["']([^"']*)["']/i)?.[1] || '';
+      const lineHeight = style.match(/(?:^|;)\s*line-height\s*:\s*(1\.2|1\.4|1\.6|1\.8|2)\s*(?:;|$)/i)?.[1];
+      const textAlign = style.match(/(?:^|;)\s*text-align\s*:\s*(left|center|right|justify)\s*(?:;|$)/i)?.[1];
+      const safeStyles = [
+        lineHeight ? `line-height:${lineHeight}` : '',
+        textAlign ? `text-align:${textAlign}` : '',
+      ].filter(Boolean).join(';');
+      output += safeStyles ? `<${name} style="${safeStyles}">` : `<${name}>`;
+    } else if (parts[1]) {
+      output += `</${name}>`;
+    } else {
+      output += `<${name}>`;
+    }
+    offset = tags.lastIndex;
+  }
+  output += escapeHtml(decodeHtmlEntities(input.slice(offset)));
+  return output;
+}
+
+function plainDescriptionText(value) {
+  return decodeHtmlEntities(sanitizeDescriptionMarkup(value)
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/(p|div|li|h3|h4)>/gi, '\n')
+    .replace(/<[^>]+>/g, ''))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function productDescription(product) {
+  return sanitizeDescriptionMarkup(product.description || product.short_description || '');
 }
 
 function validLastModified(value) {
@@ -69,16 +145,18 @@ export function buildSitemap(products) {
 
 export function buildMerchantFeed(products) {
   const items = products.map((product) => {
+    const [imagePath, ...additionalImagePaths] = productImagePaths(product);
     const fields = [
       ['g:id', product.id],
       ['g:title', product.name],
-      ['g:description', product.description || product.short_description],
+      ['g:description', plainDescriptionText(product.description || product.short_description || '')],
       ['g:link', productUrl(product)],
-      ['g:image_link', productImageUrl(product)],
+      ['g:image_link', productImageUrl(imagePath)],
       ['g:availability', product.is_available ? 'in_stock' : 'out_of_stock'],
       ['g:price', `${Number(product.price_amount).toFixed(2)} ${product.currency_code}`],
       ['g:condition', 'new'],
     ];
+    additionalImagePaths.forEach((path) => fields.push(['g:additional_image_link', productImageUrl(path)]));
     if (product.brand) fields.push(['g:brand', product.brand]);
 
     return `    <item>\n${fields.map(([name, value]) => `      <${name}>${escapeXml(value)}</${name}>`).join('\n')}\n    </item>`;
@@ -98,29 +176,116 @@ export function buildMerchantFeed(products) {
   ].join('\n');
 }
 
+export function buildProductPage(product) {
+  const images = productImagePaths(product).map(productImageUrl);
+  const description = String(product.short_description || plainDescriptionText(product.description) || `Shop ${product.name} from AGAM 3D Solutions in Sri Lanka.`)
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 160);
+  const price = Number(product.price_amount).toFixed(2);
+  const canonical = productUrl(product);
+  const orderUrl = new URL('/marketplace.html', SITE_URL);
+  orderUrl.searchParams.set('product', product.id);
+  const imageMarkup = images.map((image, index) => (
+    `<img src="${escapeHtml(image)}" alt="${escapeHtml(product.name)}${index ? ` — image ${index + 1}` : ''}"${index ? ' loading="lazy"' : ''} />`
+  )).join('\n          ');
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: product.name,
+    description: plainDescriptionText(product.description || product.short_description || ''),
+    image: images,
+    sku: String(product.id),
+    offers: {
+      '@type': 'Offer',
+      url: canonical,
+      priceCurrency: product.currency_code,
+      price,
+      availability: `https://schema.org/${product.is_available ? 'InStock' : 'OutOfStock'}`,
+      itemCondition: 'https://schema.org/NewCondition',
+    },
+  };
+  const schemaJson = JSON.stringify(schema).replace(/</g, '\\u003c');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="${escapeHtml(description)}" />
+    <link rel="canonical" href="${escapeHtml(canonical)}" />
+    <meta property="og:type" content="product" />
+    <meta property="og:title" content="${escapeHtml(product.name)} | AGAM 3D Solutions" />
+    <meta property="og:description" content="${escapeHtml(description)}" />
+    <meta property="og:url" content="${escapeHtml(canonical)}" />
+    <meta property="og:image" content="${escapeHtml(images[0] || '')}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <title>${escapeHtml(product.name)} | AGAM 3D Solutions</title>
+    <link rel="icon" type="image/png" href="../Images/Agam_Logo.png" />
+    <link rel="stylesheet" href="../assets/css/styles.css?v=11" />
+    <script type="application/ld+json">${schemaJson}</script>
+  </head>
+  <body class="marketing-page">
+    <main class="seo-product-page">
+      <a class="secondary-btn" href="../marketplace.html">← Back to Marketplace</a>
+      <article>
+        <div class="seo-product-gallery">${imageMarkup}</div>
+        <div class="seo-product-copy">
+          <p class="eyebrow">AGAM Marketplace</p>
+          <h1>${escapeHtml(product.name)}</h1>
+          ${product.brand ? `<p>${escapeHtml(product.brand)}</p>` : ''}
+          <p class="marketplace-product-price">${escapeHtml(product.currency_code)} ${escapeHtml(price)}</p>
+          <p class="marketplace-detail-short-description">${escapeHtml(product.short_description || '')}</p>
+          ${product.description ? `<div class="marketplace-detail-description">${productDescription(product)}</div>` : ''}
+          <p class="marketplace-product-availability${product.is_available ? '' : ' is-unavailable'}">${product.is_available ? 'Available to order' : 'Currently unavailable'}</p>
+          <a class="primary-btn link-btn" href="${escapeHtml(orderUrl.toString())}">${product.is_available ? 'Order on WhatsApp' : 'Ask about availability'}</a>
+        </div>
+      </article>
+    </main>
+  </body>
+</html>
+`;
+}
+
 async function fetchPublishedProducts() {
   if (!SUPABASE_URL || !SUPABASE_ANON_KEY) {
     throw new Error('Set SUPABASE_URL and SUPABASE_ANON_KEY in assets/js/supabase-config.js before generating product feeds.');
   }
 
   const products = [];
+  let galleryFieldAvailable = true;
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const url = new URL('/rest/v1/marketplace_products', SUPABASE_URL);
-    url.searchParams.set('select', 'id,name,brand,short_description,description,price_amount,currency_code,image_path,is_available,created_at,updated_at');
     url.searchParams.set('is_published', 'eq.true');
     url.searchParams.set('order', 'created_at.desc');
 
-    const response = await fetch(url, {
-      headers: {
-        apikey: SUPABASE_ANON_KEY,
-        Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
-        'Range-Unit': 'items',
-        Range: `${offset}-${offset + PAGE_SIZE - 1}`,
-      },
-    });
+    const requestHeaders = {
+      apikey: SUPABASE_ANON_KEY,
+      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+      'Range-Unit': 'items',
+      Range: `${offset}-${offset + PAGE_SIZE - 1}`,
+    };
+    const fields = 'id,name,brand,short_description,description,price_amount,currency_code,image_path,is_available,created_at,updated_at';
+    url.searchParams.set('select', galleryFieldAvailable ? `${fields},image_paths` : fields);
+
+    let response = await fetch(url, { headers: requestHeaders });
     if (!response.ok) {
-      const details = await response.text();
-      throw new Error(`Supabase product query failed (${response.status}): ${details}`);
+      let details = await response.text();
+      const missingGalleryColumn = response.status === 400
+        && /image_paths/i.test(details)
+        && /(does not exist|not found|could not find|schema cache)/i.test(details);
+      if (!galleryFieldAvailable || !missingGalleryColumn) {
+        throw new Error(`Supabase product query failed (${response.status}): ${details}`);
+      }
+
+      galleryFieldAvailable = false;
+      console.warn('Supabase has no image_paths column yet; generated pages will use each product’s main image. Run backend/marketplace-enhancements.sql to enable galleries.');
+      url.searchParams.set('select', fields);
+      response = await fetch(url, { headers: requestHeaders });
+      if (!response.ok) {
+        details = await response.text();
+        throw new Error(`Supabase product query failed (${response.status}): ${details}`);
+      }
     }
 
     const page = await response.json();
@@ -132,11 +297,22 @@ async function fetchPublishedProducts() {
 
 async function generateProductFeeds() {
   const products = await fetchPublishedProducts();
+  await mkdir(PRODUCT_PAGES_DIR, { recursive: true });
+  const generatedFiles = new Set(products.map((product) => `${product.id}.html`));
+  const existingFiles = await readdir(PRODUCT_PAGES_DIR);
+  await Promise.all(existingFiles
+    .filter((name) => /^[0-9a-f-]+\.html$/i.test(name) && !generatedFiles.has(name))
+    .map((name) => unlink(path.join(PRODUCT_PAGES_DIR, name))));
   await Promise.all([
     writeFile(path.join(OUTPUT_DIR, 'sitemap.xml'), buildSitemap(products), 'utf8'),
     writeFile(path.join(OUTPUT_DIR, 'google-merchant-feed.xml'), buildMerchantFeed(products), 'utf8'),
+    ...products.map((product) => writeFile(
+      path.join(PRODUCT_PAGES_DIR, `${product.id}.html`),
+      buildProductPage(product),
+      'utf8',
+    )),
   ]);
-  console.log(`Generated sitemap.xml and google-merchant-feed.xml for ${products.length} published products.`);
+  console.log(`Generated sitemap.xml, google-merchant-feed.xml and ${products.length} static product pages.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

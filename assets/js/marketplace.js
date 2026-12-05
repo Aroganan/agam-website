@@ -1,4 +1,5 @@
 import { supabase, supabaseConfigured } from './supabase-client.js';
+import { richHtmlToText, sanitizeRichHtml } from './rich-text.js';
 
 const productGrid = document.querySelector('#marketplaceProducts');
 const marketplaceStatus = document.querySelector('#marketplaceStatus');
@@ -8,7 +9,20 @@ const categorySelect = document.querySelector('#marketplaceCategory');
 const productDialog = document.querySelector('#marketplaceProductDialog');
 const productDialogContent = document.querySelector('#marketplaceProductDialogContent');
 const closeDialogButton = document.querySelector('#closeMarketplaceDialog');
+const marketplaceHeading = document.querySelector('#marketplace-products h1');
+const marketplaceIntro = document.querySelector('.marketplace-intro');
+const defaultHeading = marketplaceHeading.textContent;
+const defaultIntro = marketplaceIntro.textContent;
 let products = [];
+
+function productImagePaths(product) {
+  const paths = Array.isArray(product.image_paths) ? product.image_paths.filter(Boolean) : [];
+  return [...new Set([product.image_path, ...paths].filter(Boolean))].slice(0, 5);
+}
+
+function publicImageUrl(imagePath) {
+  return supabase.storage.from('site-media').getPublicUrl(imagePath).data.publicUrl;
+}
 
 function formatPrice(amount, currency) {
   return new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'en-LK', {
@@ -39,9 +53,7 @@ function activeDiscount(product, now = Date.now()) {
 }
 
 function productUrl(product) {
-  const url = new URL('marketplace.html', window.location.href);
-  url.searchParams.set('product', product.id);
-  return url;
+  return new URL(`products/${encodeURIComponent(product.id)}.html`, window.location.href);
 }
 
 function setMetaContent(selector, content, attribute = 'content') {
@@ -51,8 +63,9 @@ function setMetaContent(selector, content, attribute = 'content') {
 
 function updateProductMetadata(product) {
   const url = productUrl(product);
-  const image = supabase.storage.from('site-media').getPublicUrl(product.image_path).data.publicUrl;
-  const description = (product.short_description || product.description || `Shop ${product.name} from AGAM 3D Solutions in Sri Lanka.`)
+  const imagePaths = productImagePaths(product);
+  const images = imagePaths.map(publicImageUrl);
+  const description = (product.short_description || richHtmlToText(product.description) || `Shop ${product.name} from AGAM 3D Solutions in Sri Lanka.`)
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 160);
@@ -69,8 +82,8 @@ function updateProductMetadata(product) {
     '@context': 'https://schema.org',
     '@type': 'Product',
     name: product.name,
-    description: product.description || product.short_description,
-    image: [image],
+    description: richHtmlToText(product.description) || product.short_description,
+    image: images,
     sku: String(product.id),
     offers: offer,
   };
@@ -84,6 +97,8 @@ function updateProductMetadata(product) {
   }
 
   document.title = `${product.name} – Price in Sri Lanka | AGAM 3D Solutions`;
+  marketplaceHeading.textContent = product.name;
+  marketplaceIntro.textContent = product.short_description || description;
   setMetaContent('meta[name="description"]', description);
   setMetaContent('link[rel="canonical"]', url.toString(), 'href');
   setMetaContent('meta[property="og:title"]', document.title);
@@ -226,11 +241,40 @@ function renderRelatedProducts(product) {
 function openProductDetails(product) {
   productDialogContent.replaceChildren();
 
+  const imagePaths = productImagePaths(product);
+  const imageUrls = imagePaths.map(publicImageUrl);
+  const gallery = document.createElement('div');
+  gallery.className = 'marketplace-detail-gallery';
   const image = document.createElement('img');
   image.className = 'marketplace-detail-image';
-  image.src = supabase.storage.from('site-media').getPublicUrl(product.image_path).data.publicUrl;
+  image.src = imageUrls[0];
   image.alt = product.name;
   image.decoding = 'async';
+  gallery.append(image);
+  if (imageUrls.length > 1) {
+    const thumbnails = document.createElement('div');
+    thumbnails.className = 'marketplace-detail-thumbnails';
+    imageUrls.forEach((url, index) => {
+      const thumbnail = document.createElement('button');
+      thumbnail.className = 'marketplace-detail-thumbnail';
+      thumbnail.type = 'button';
+      thumbnail.setAttribute('aria-label', `Show product image ${index + 1}`);
+      thumbnail.setAttribute('aria-pressed', String(index === 0));
+      const thumbnailImage = document.createElement('img');
+      thumbnailImage.src = url;
+      thumbnailImage.alt = '';
+      thumbnailImage.loading = 'lazy';
+      thumbnail.append(thumbnailImage);
+      thumbnail.addEventListener('click', () => {
+        image.src = url;
+        thumbnails.querySelectorAll('button').forEach((button) => {
+          button.setAttribute('aria-pressed', String(button === thumbnail));
+        });
+      });
+      thumbnails.append(thumbnail);
+    });
+    gallery.append(thumbnails);
+  }
 
   const content = document.createElement('div');
   content.className = 'marketplace-detail-copy';
@@ -244,6 +288,21 @@ function openProductDetails(product) {
   const title = document.createElement('h2');
   title.textContent = product.name;
   content.append(title);
+  const priceBlock = document.createElement('div');
+  priceBlock.className = 'marketplace-detail-price';
+  const discount = activeDiscount(product);
+  if (discount) {
+    const originalPrice = document.createElement('del');
+    originalPrice.textContent = formatPrice(discount.originalPrice, product.currency_code);
+    const currentPrice = document.createElement('strong');
+    currentPrice.textContent = formatPrice(discount.discountedPrice, product.currency_code);
+    priceBlock.append(originalPrice, currentPrice);
+  } else {
+    const currentPrice = document.createElement('strong');
+    currentPrice.textContent = formatPrice(product.price_amount, product.currency_code);
+    priceBlock.append(currentPrice);
+  }
+  content.append(priceBlock);
   if (product.category) {
     const category = document.createElement('p');
     category.className = 'marketplace-product-category';
@@ -260,32 +319,17 @@ function openProductDetails(product) {
     content.append(shortDescription);
   }
   if (product.description) {
-    const description = document.createElement('p');
+    const description = document.createElement('div');
     description.className = 'marketplace-detail-description';
-    description.textContent = product.description;
+    description.innerHTML = sanitizeRichHtml(product.description);
     content.append(description);
-  }
-
-  const priceBlock = document.createElement('div');
-  priceBlock.className = 'marketplace-detail-price';
-  const discount = activeDiscount(product);
-  if (discount) {
-    const originalPrice = document.createElement('del');
-    originalPrice.textContent = formatPrice(discount.originalPrice, product.currency_code);
-    const currentPrice = document.createElement('strong');
-    currentPrice.textContent = formatPrice(discount.discountedPrice, product.currency_code);
-    priceBlock.append(originalPrice, currentPrice);
-  } else {
-    const currentPrice = document.createElement('strong');
-    currentPrice.textContent = formatPrice(product.price_amount, product.currency_code);
-    priceBlock.append(currentPrice);
   }
 
   const availability = document.createElement('p');
   availability.className = `marketplace-product-availability${product.is_available ? '' : ' is-unavailable'}`;
   availability.textContent = product.is_available ? 'Available to order' : 'Currently unavailable';
   content.append(priceBlock, availability, makeOrderLink(product));
-  productDialogContent.append(image, content);
+  productDialogContent.append(gallery, content);
   const keywords = renderKeywords(product);
   const related = renderRelatedProducts(product);
   if (keywords) productDialogContent.append(keywords);
@@ -405,12 +449,20 @@ async function loadProducts() {
     return;
   }
 
-  const { data, error } = await supabase
+  let result = await supabase
     .from('marketplace_products')
-    .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, is_available, created_at')
+    .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, image_paths, is_available, created_at')
     .eq('is_published', true)
     .order('created_at', { ascending: false });
 
+  if (result.error?.code === '42703' && /image_paths/i.test(result.error.message)) {
+    result = await supabase
+      .from('marketplace_products')
+      .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, is_available, created_at')
+      .eq('is_published', true)
+      .order('created_at', { ascending: false });
+  }
+  const { data, error } = result;
   if (error) {
     console.error('Unable to load marketplace products:', error.message);
     showStatus(error.code === '42703' || /column .* does not exist/i.test(error.message)
@@ -440,6 +492,13 @@ searchInput.addEventListener('input', renderProducts);
 sortSelect.addEventListener('change', renderProducts);
 categorySelect.addEventListener('change', renderProducts);
 closeDialogButton.addEventListener('click', () => productDialog.close());
+productDialog.addEventListener('close', () => {
+  if (!new URLSearchParams(window.location.search).has('product')) {
+    document.title = 'Marketplace | AGAM 3D Solutions';
+    marketplaceHeading.textContent = defaultHeading;
+    marketplaceIntro.textContent = defaultIntro;
+  }
+});
 productDialog.addEventListener('click', (event) => {
   if (event.target === productDialog) productDialog.close();
 });

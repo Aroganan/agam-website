@@ -10,7 +10,12 @@ alter table public.marketplace_products
   add column if not exists discount_start_at timestamptz,
   add column if not exists discount_end_at timestamptz,
   add column if not exists rating numeric(2, 1),
-  add column if not exists rating_count integer not null default 0;
+  add column if not exists rating_count integer not null default 0,
+  add column if not exists image_paths text[] not null default '{}';
+
+update public.marketplace_products
+set image_paths = array[image_path]
+where cardinality(image_paths) = 0;
 
 update public.marketplace_products
 set price_amount = price_lkr,
@@ -33,7 +38,8 @@ alter table public.marketplace_products
   drop constraint if exists marketplace_products_discount_value_check,
   drop constraint if exists marketplace_products_rating_check,
   drop constraint if exists marketplace_products_rating_count_check,
-  drop constraint if exists marketplace_products_discount_period_check;
+  drop constraint if exists marketplace_products_discount_period_check,
+  drop constraint if exists marketplace_products_image_paths_check;
 
 alter table public.marketplace_products
   add constraint marketplace_products_description_check check (length(description) <= 5000),
@@ -48,4 +54,7 @@ alter table public.marketplace_products
   add constraint marketplace_products_rating_count_check check (rating_count >= 0),
   add constraint marketplace_products_discount_period_check check (
     discount_start_at is null or discount_end_at is null or discount_start_at < discount_end_at
+  ),
+  add constraint marketplace_products_image_paths_check check (
+    cardinality(image_paths) between 1 and 5
   );

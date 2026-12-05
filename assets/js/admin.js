@@ -1,4 +1,5 @@
 import { supabase, supabaseConfigured } from './supabase-client.js';
+import { sanitizeRichHtml } from './rich-text.js';
 
 const loginPanel = document.querySelector('#loginPanel');
 const dashboard = document.querySelector('#dashboard');
@@ -18,9 +19,54 @@ const productStatus = document.querySelector('#productStatus');
 const productList = document.querySelector('#productList');
 const saveProductButton = document.querySelector('#saveProductButton');
 const cancelProductEditButton = document.querySelector('#cancelProductEdit');
+const productDescriptionEditor = document.querySelector('#productDescriptionEditor');
+const productDescriptionInput = productForm.elements.description;
 const enquiryList = document.querySelector('#enquiryList');
 const enquiryStatus = document.querySelector('#enquiryStatus');
 let editingProduct = null;
+let savedDescriptionSelection = null;
+
+function productImagePaths(product) {
+  const paths = Array.isArray(product.image_paths) ? product.image_paths.filter(Boolean) : [];
+  return paths.length ? [...new Set([product.image_path, ...paths].filter(Boolean))] : [product.image_path].filter(Boolean);
+}
+
+function setProductDescription(html) {
+  const safeHtml = sanitizeRichHtml(html);
+  productDescriptionEditor.innerHTML = safeHtml;
+  productDescriptionInput.value = safeHtml;
+}
+
+function applyDescriptionFontSize(size) {
+  const selection = window.getSelection();
+  const range = savedDescriptionSelection;
+  if (!selection || !range || range.collapsed || !productDescriptionEditor.contains(range.commonAncestorContainer)) return;
+  const span = document.createElement('span');
+  span.style.fontSize = size;
+  span.append(range.extractContents());
+  range.insertNode(span);
+  selection.removeAllRanges();
+  selection.addRange(range);
+  productDescriptionEditor.dispatchEvent(new Event('input', { bubbles: true }));
+}
+
+function applyDescriptionLineHeight(height) {
+  const selection = savedDescriptionSelection;
+  if (!selection || !productDescriptionEditor.contains(selection.commonAncestorContainer)) return;
+  let block = selection.commonAncestorContainer.nodeType === Node.ELEMENT_NODE
+    ? selection.commonAncestorContainer
+    : selection.commonAncestorContainer.parentElement;
+  block = block?.closest('p, div, li, h3, h4');
+  if (!block || !productDescriptionEditor.contains(block)) {
+    document.execCommand('formatBlock', false, 'p');
+    const activeSelection = window.getSelection();
+    block = activeSelection?.anchorNode?.parentElement?.closest('p, div, li, h3, h4');
+  }
+  if (block) {
+    block.style.lineHeight = height;
+    productDescriptionEditor.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+}
 
 function formatProductPrice(amount, currency) {
   return new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'en-LK', {
@@ -241,10 +287,17 @@ async function loadGallery() {
 }
 
 async function loadProducts() {
-  const { data, error } = await supabase
+  let result = await supabase
     .from('marketplace_products')
-    .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, is_available, is_published, created_at')
+    .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, image_paths, is_available, is_published, created_at')
     .order('created_at', { ascending: false });
+  if (result.error?.code === '42703' && /image_paths/i.test(result.error.message)) {
+    result = await supabase
+      .from('marketplace_products')
+      .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, is_available, is_published, created_at')
+      .order('created_at', { ascending: false });
+  }
+  const { data, error } = result;
   if (error) throw new Error(productLoadErrorMessage(error));
 
   productList.replaceChildren();
@@ -284,8 +337,9 @@ async function loadProducts() {
       details.append(rating);
     }
     if (item.description) {
-      const description = document.createElement('p');
-      description.textContent = item.description;
+      const description = document.createElement('div');
+      description.className = 'admin-product-rich-description';
+      description.innerHTML = sanitizeRichHtml(item.description);
       details.append(description);
     }
 
@@ -302,7 +356,7 @@ async function loadProducts() {
       productForm.elements.brand.value = item.brand || '';
       productForm.elements.category.value = item.category || '';
       productForm.elements.short_description.value = item.short_description || '';
-      productForm.elements.description.value = item.description;
+      setProductDescription(item.description);
       productForm.elements.keywords.value = Array.isArray(item.keywords) ? item.keywords.join(', ') : '';
       productForm.elements.price_amount.value = item.price_amount;
       productForm.elements.currency_code.value = item.currency_code;
@@ -313,7 +367,7 @@ async function loadProducts() {
       productForm.elements.rating.value = item.rating ?? '';
       productForm.elements.rating_count.value = item.rating_count ?? 0;
       productForm.elements.image.value = '';
-      productForm.elements.is_available.checked = item.is_available;
+      productForm.querySelector(`input[name="is_available"][value="${item.is_available ? 'true' : 'false'}"]`).checked = true;
       productForm.elements.is_published.checked = item.is_published;
       saveProductButton.textContent = 'Update product';
       cancelProductEditButton.hidden = false;
@@ -334,7 +388,7 @@ async function loadProducts() {
           .eq('id', item.id);
         if (hideError) throw new Error(`Could not hide product before deletion: ${hideError.message}`);
 
-        const { error: storageError } = await supabase.storage.from('site-media').remove([item.image_path]);
+        const { error: storageError } = await supabase.storage.from('site-media').remove(productImagePaths(item));
         if (storageError) throw new Error(`Product is hidden, but its image could not be deleted: ${storageError.message}. Retry deletion after checking storage permissions.`);
 
         const { error: rowError } = await supabase.from('marketplace_products').delete().eq('id', item.id);
@@ -499,8 +553,8 @@ if (requireConfiguration()) {
     const productId = values.get('product_id').trim();
     const productName = values.get('name').trim();
     const shortDescription = values.get('short_description').trim();
-    const imageFile = values.get('image');
-    const hasNewImage = imageFile instanceof File && imageFile.size > 0;
+    const imageFiles = values.getAll('images').filter((file) => file instanceof File && file.size > 0);
+    const hasNewImages = imageFiles.length > 0;
     const price = Number(values.get('price_amount'));
     const discountValue = Number(values.get('discount_value') || 0);
     const currency = values.get('currency_code');
@@ -509,7 +563,8 @@ if (requireConfiguration()) {
     const ratingCount = Number(values.get('rating_count') || 0);
     const discountStart = values.get('discount_start_at');
     const discountEnd = values.get('discount_end_at');
-    const previousImagePath = editingProduct?.image_path;
+    const previousImagePaths = editingProduct ? productImagePaths(editingProduct) : [];
+    const description = sanitizeRichHtml(values.get('description'));
 
     if (!productName) {
       showStatus(productStatus, 'Enter a product name.', true);
@@ -517,6 +572,14 @@ if (requireConfiguration()) {
     }
     if (!shortDescription) {
       showStatus(productStatus, 'A short description is required for every marketplace product.', true);
+      return;
+    }
+    if (imageFiles.length > 5) {
+      showStatus(productStatus, 'Choose no more than five product photos.', true);
+      return;
+    }
+    if (description.length > 5000) {
+      showStatus(productStatus, 'The formatted full description is too long. Shorten it before saving.', true);
       return;
     }
     if (!Number.isFinite(price) || price <= 0) {
@@ -543,26 +606,32 @@ if (requireConfiguration()) {
       showStatus(productStatus, 'The discount end date must be after its start date.', true);
       return;
     }
-    if (hasNewImage && (!['image/jpeg', 'image/png', 'image/webp'].includes(imageFile.type) || imageFile.size > 5 * 1024 * 1024)) {
-      showStatus(productStatus, 'Choose a JPEG, PNG or WebP product photo smaller than 5 MB.', true);
+    if (imageFiles.some((file) => !['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024)) {
+      showStatus(productStatus, 'Choose JPEG, PNG or WebP photos smaller than 5 MB each.', true);
       return;
     }
-    if (!productId && !hasNewImage) {
-      showStatus(productStatus, 'Choose a product photo before adding the product.', true);
+    if (!productId && !hasNewImages) {
+      showStatus(productStatus, 'Choose at least one product photo before adding the product.', true);
+      return;
+    }
+    if (!productId && !values.get('is_available')) {
+      showStatus(productStatus, 'Choose whether this product is available or out of stock.', true);
       return;
     }
 
     saveProductButton.disabled = true;
-    let uploadedPath = null;
+    let uploadedPaths = [];
     let productSaved = false;
     try {
-      if (hasNewImage) {
-        const imagePath = `marketplace/${crypto.randomUUID()}-${imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`;
-        const { error: uploadError } = await supabase.storage
-          .from('site-media')
-          .upload(imagePath, imageFile, { contentType: imageFile.type, upsert: false });
-        if (uploadError) throw new Error(`Could not upload product photo: ${uploadError.message}`);
-        uploadedPath = imagePath;
+      if (hasNewImages) {
+        for (const imageFile of imageFiles) {
+          const imagePath = `marketplace/${crypto.randomUUID()}-${imageFile.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`;
+          const { error: uploadError } = await supabase.storage
+            .from('site-media')
+            .upload(imagePath, imageFile, { contentType: imageFile.type, upsert: false });
+          if (uploadError) throw new Error(`Could not upload product photo: ${uploadError.message}`);
+          uploadedPaths.push(imagePath);
+        }
       }
 
       const record = {
@@ -570,7 +639,7 @@ if (requireConfiguration()) {
         brand: values.get('brand').trim(),
         category: values.get('category').trim(),
         short_description: shortDescription,
-        description: values.get('description').trim(),
+        description,
         keywords: values.get('keywords').split(',').map((keyword) => keyword.trim()).filter(Boolean),
         currency_code: currency,
         price_amount: price,
@@ -581,26 +650,30 @@ if (requireConfiguration()) {
         discount_end_at: discountEnd ? new Date(discountEnd).toISOString() : null,
         rating,
         rating_count: ratingCount,
-        is_available: values.has('is_available'),
+        is_available: values.get('is_available') === 'true',
         is_published: values.has('is_published'),
         updated_at: new Date().toISOString(),
       };
-      if (uploadedPath) record.image_path = uploadedPath;
+      if (hasNewImages) {
+        record.image_path = uploadedPaths[0];
+        record.image_paths = uploadedPaths;
+      }
 
       const saveResult = productId
         ? await supabase.from('marketplace_products').update(record).eq('id', productId)
-        : await supabase.from('marketplace_products').insert({ ...record, image_path: uploadedPath });
+        : await supabase.from('marketplace_products').insert({ ...record, image_path: uploadedPaths[0], image_paths: uploadedPaths });
       if (saveResult.error) throw new Error(`Could not save product: ${saveResult.error.message}`);
       productSaved = true;
 
       let cleanupWarning = '';
-      if (uploadedPath && previousImagePath) {
-        const { error: oldImageError } = await supabase.storage.from('site-media').remove([previousImagePath]);
-        if (oldImageError) cleanupWarning = ` Product was saved, but its previous image could not be removed: ${oldImageError.message}`;
+      if (hasNewImages && previousImagePaths.length) {
+        const { error: oldImageError } = await supabase.storage.from('site-media').remove(previousImagePaths);
+        if (oldImageError) cleanupWarning = ` Product was saved, but its previous images could not be removed: ${oldImageError.message}`;
       }
 
       const wasEditing = Boolean(productId);
       productForm.reset();
+      setProductDescription('');
       editingProduct = null;
       saveProductButton.textContent = 'Add product';
       cancelProductEditButton.hidden = true;
@@ -612,9 +685,9 @@ if (requireConfiguration()) {
       }
     } catch (saveError) {
       let cleanupWarning = '';
-      if (uploadedPath && !productSaved) {
-        const { error: cleanupError } = await supabase.storage.from('site-media').remove([uploadedPath]);
-        if (cleanupError) cleanupWarning = ` The uploaded image may remain in storage: ${cleanupError.message}`;
+      if (uploadedPaths.length && !productSaved) {
+        const { error: cleanupError } = await supabase.storage.from('site-media').remove(uploadedPaths);
+        if (cleanupError) cleanupWarning = ` Uploaded images may remain in storage: ${cleanupError.message}`;
       }
       showStatus(productStatus, `${saveError.message}${cleanupWarning}`, true);
     } finally {
@@ -624,9 +697,40 @@ if (requireConfiguration()) {
 
   cancelProductEditButton.addEventListener('click', () => {
     productForm.reset();
+    setProductDescription('');
     editingProduct = null;
     saveProductButton.textContent = 'Add product';
     cancelProductEditButton.hidden = true;
+  });
+
+  productDescriptionEditor.addEventListener('input', () => {
+    productDescriptionInput.value = sanitizeRichHtml(productDescriptionEditor.innerHTML);
+  });
+  productDescriptionEditor.addEventListener('paste', (event) => {
+    event.preventDefault();
+    document.execCommand('insertText', false, event.clipboardData.getData('text/plain'));
+  });
+  document.addEventListener('selectionchange', () => {
+    const selection = window.getSelection();
+    if (selection?.rangeCount && productDescriptionEditor.contains(selection.anchorNode)) {
+      savedDescriptionSelection = selection.getRangeAt(0).cloneRange();
+    }
+  });
+  document.querySelectorAll('[data-rich-command]').forEach((button) => {
+    button.addEventListener('mousedown', (event) => event.preventDefault());
+    button.addEventListener('click', () => {
+      productDescriptionEditor.focus();
+      document.execCommand(button.dataset.richCommand, false);
+      productDescriptionInput.value = sanitizeRichHtml(productDescriptionEditor.innerHTML);
+    });
+  });
+  document.querySelector('[data-rich-font-size]').addEventListener('change', (event) => {
+    if (event.target.value) applyDescriptionFontSize(event.target.value);
+    event.target.value = '';
+  });
+  document.querySelector('[data-rich-line-height]').addEventListener('change', (event) => {
+    if (event.target.value) applyDescriptionLineHeight(event.target.value);
+    event.target.value = '';
   });
 
   galleryUploadForm.addEventListener('submit', async (event) => {

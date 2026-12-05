@@ -10,7 +10,7 @@
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-    <link rel="stylesheet" href="../assets/css/styles.css?v=7" />
+    <link rel="stylesheet" href="../assets/css/styles.css?v=8" />
   </head>
   <body class="marketing-page admin-page">
     <main class="admin-shell">
@@ -106,14 +106,28 @@
         <section id="productsPanel" class="panel admin-section admin-panel-view" hidden>
           <div class="admin-section-heading"><div><p class="eyebrow">Shop management</p><h2>Marketplace products</h2></div></div>
           <button class="secondary-btn admin-back-button" type="button" data-admin-home>Back to admin sections</button>
-          <p class="admin-help">Products support LKR or USD, timed discounts, customer ratings and search keywords. A short description and photo are required to publish; the long description is optional.</p>
+          <p class="admin-help">Product name, short description, price, up to five photos, and an availability choice are required. The long description and other details are optional.</p>
           <form id="productForm" class="form-grid admin-product-form">
             <input name="product_id" type="hidden" />
             <label><span>Product name</span><input name="name" type="text" maxlength="120" required /></label>
             <label><span>Brand name (optional)</span><input name="brand" type="text" maxlength="120" /></label>
             <label><span>Category (optional)</span><input name="category" type="text" maxlength="80" placeholder="Home, accessories, electronics" /></label>
             <label><span>Short description (required)</span><textarea name="short_description" rows="2" maxlength="240" required></textarea></label>
-            <label><span>Full description (optional)</span><textarea name="description" rows="5" maxlength="5000"></textarea></label>
+            <fieldset class="admin-rich-description"><legend>Full description (optional)</legend>
+              <div class="admin-rich-toolbar" role="toolbar" aria-label="Description formatting">
+                <button class="secondary-btn" type="button" data-rich-command="bold" aria-label="Bold"><strong>B</strong></button>
+                <button class="secondary-btn" type="button" data-rich-command="underline" aria-label="Underline"><u>U</u></button>
+                <button class="secondary-btn" type="button" data-rich-command="strikeThrough" aria-label="Strikethrough"><s>S</s></button>
+                <button class="secondary-btn" type="button" data-rich-command="insertUnorderedList" aria-label="Bulleted list">• List</button>
+                <button class="secondary-btn" type="button" data-rich-command="justifyLeft" aria-label="Align left">Left</button>
+                <button class="secondary-btn" type="button" data-rich-command="justifyCenter" aria-label="Align center">Center</button>
+                <button class="secondary-btn" type="button" data-rich-command="justifyRight" aria-label="Align right">Right</button>
+                <label><span>Text size</span><select data-rich-font-size aria-label="Text size"><option value="">Text size</option><option value="12px">Small</option><option value="14px">Normal</option><option value="18px">Large</option><option value="24px">Extra large</option></select></label>
+                <label><span>Line height</span><select data-rich-line-height aria-label="Line height"><option value="">Line height</option><option value="1.2">Compact</option><option value="1.4">Tight</option><option value="1.6">Normal</option><option value="1.8">Relaxed</option><option value="2">Wide</option></select></label>
+              </div>
+              <div id="productDescriptionEditor" class="admin-description-editor" contenteditable="true" role="textbox" aria-multiline="true" aria-label="Full product description"></div>
+              <textarea name="description" hidden></textarea>
+            </fieldset>
             <label><span>Search keywords (comma-separated)</span><input name="keywords" type="text" maxlength="500" placeholder="home, gift, accessories" /></label>
             <div class="two-col">
               <label><span>Currency</span><select name="currency_code" required><option value="LKR">LKR — Sri Lankan Rupee</option><option value="USD">USD — US Dollar</option></select></label>
@@ -131,8 +145,12 @@
               <label><span>Customer rating (0–5, optional)</span><input name="rating" type="number" min="0" max="5" step="0.1" /></label>
               <label><span>Number of reviews</span><input name="rating_count" type="number" min="0" step="1" value="0" /></label>
             </div>
-            <label><span>Product photo (JPEG, PNG or WebP; max 5 MB)</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" /></label>
-            <label class="admin-publish"><input name="is_available" type="checkbox" checked /> Available for orders</label>
+            <label><span>Product photos (JPEG, PNG or WebP; up to 5 images, max 5 MB each)</span><input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple /></label>
+            <p class="admin-help admin-image-guidance">Recommended: 1200 × 900 px (4:3) images for the product-card frame. Keep the product centered with a little space around it. On edit, selecting photos replaces the current gallery.</p>
+            <fieldset class="admin-availability"><legend>Order availability <span aria-hidden="true">*</span></legend>
+              <label class="admin-publish"><input name="is_available" type="radio" value="true" required /> Available for orders</label>
+              <label class="admin-publish"><input name="is_available" type="radio" value="false" required /> Out of stock</label>
+            </fieldset>
             <label class="admin-publish"><input name="is_published" type="checkbox" checked /> Publish on the marketplace</label>
             <div class="admin-product-form-actions">
               <button id="saveProductButton" class="primary-btn" type="submit">Add product</button>
@@ -144,6 +162,6 @@
         </section>
       </section>
     </main>
-    <script type="module" src="../assets/js/admin.js?v=3"></script>
+    <script type="module" src="../assets/js/admin.js?v=4"></script>
   </body>
 </html>

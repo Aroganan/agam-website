@@ -1,4 +1,4 @@
-import { PRICING } from './pricing-config.js';
+import { PRICING, formatEstimatedCost } from './pricing-config.js';
 
 let THREE;
 let OrbitControls;
@@ -65,7 +65,7 @@ let latestSlicePreview = null;
 
 const MAX_MODEL_BYTES = 96 * 1024 * 1024;
 const MAX_MODEL_TRIANGLES = 1_500_000;
-const DEFAULT_SPEED_PERCENT = 80;
+const DEFAULT_SPEED_PERCENT = 100;
 const PROFILE_IDS = {
   PLA: 'ender-3-v3-ke-pla',
   PETG: 'ender-3-v3-ke-petg',
@@ -750,8 +750,11 @@ function finishSlice(requestId, report, engine, preview, previewError, settings)
   weightDisplay.textContent = `${filamentWeight.toFixed(1)} g`;
   costDisplay.textContent = estimatedCost === null
     ? 'Rates not set'
-    : `${PRICING.currency.trim()} ${estimatedCost.toFixed(2)}`;
-  estimateNote.textContent = `Sliced on this device with the Ender-3 V3 KE 0.4 mm, 0.20 mm Standard profile at ${DEFAULT_SPEED_PERCENT}% speed. This is an estimate only; actual print time and cost may vary after printing. ${warningNote}${costNote}${previewNote}`;
+    : formatEstimatedCost(estimatedCost);
+  const rangeNote = PRICING.currency.trim() === 'LKR'
+    ? ' Above LKR 1,200, the displayed price is an approximate LKR 500-wide range (± LKR 250); confirm the final quote with AGAM.'
+    : '';
+  estimateNote.textContent = `Sliced on this device with the Ender-3 V3 KE 0.4 mm, 0.20 mm Standard profile at ${DEFAULT_SPEED_PERCENT}% speed. This is an approximate estimate only; actual print time and cost may vary after printing.${rangeNote} ${warningNote}${costNote}${previewNote}`;
   if (preview) {
     latestSlicePreview = preview;
     slicePreviewBtn.hidden = false;

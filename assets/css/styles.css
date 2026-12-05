@@ -3569,6 +3569,105 @@ h1, h2, h3, h4 {
   overflow-wrap: anywhere;
 }
 
+.admin-product-rich-description {
+  max-height: 120px;
+  overflow: auto;
+  color: var(--muted);
+  font-size: 0.76rem;
+  line-height: 1.6;
+}
+
+.admin-rich-description {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.admin-rich-description legend {
+  margin-bottom: 8px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.admin-rich-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+}
+
+.admin-rich-toolbar > button {
+  min-height: 42px;
+  padding: 9px 13px;
+}
+
+.admin-rich-toolbar label {
+  width: auto;
+  min-width: 110px;
+  gap: 4px;
+  font-size: 0.72rem;
+}
+
+.admin-rich-toolbar select {
+  padding: 9px 10px;
+}
+
+.admin-description-editor {
+  min-height: 320px;
+  max-height: 640px;
+  overflow: auto;
+  padding: 15px;
+  border: 1px solid rgba(144, 174, 201, 0.24);
+  border-radius: 12px;
+  background: rgba(5, 17, 25, 0.8);
+  color: var(--text);
+  font-size: 0.95rem;
+  line-height: 1.6;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.admin-description-editor:focus {
+  outline: none;
+  border-color: rgba(96, 216, 255, 0.9);
+  box-shadow: 0 0 0 4px rgba(96, 216, 255, 0.12);
+}
+
+.admin-description-editor ul,
+.marketplace-detail-description ul,
+.admin-product-rich-description ul {
+  padding-left: 1.5em;
+}
+
+.admin-availability {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+
+.admin-availability legend {
+  padding: 0 6px;
+  color: var(--text);
+}
+
+.admin-availability .admin-publish {
+  width: auto;
+}
+
+.admin-availability input {
+  width: auto;
+}
+
+.admin-image-guidance {
+  margin: -10px 0 0;
+}
+
 .admin-product-actions {
   display: flex;
   grid-column: 1 / -1;
@@ -3831,13 +3930,109 @@ h1, h2, h3, h4 {
   padding-bottom: 30px;
 }
 
+.marketplace-detail-gallery {
+  background: var(--bg-soft);
+}
+
+.seo-product-page {
+  width: min(1050px, calc(100% - 32px));
+  margin: 0 auto;
+  padding: clamp(24px, 5vw, 56px) 0;
+}
+
+.seo-product-page > a {
+  display: inline-flex;
+  margin-bottom: 20px;
+  text-decoration: none;
+}
+
+.seo-product-page article {
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 22px;
+  background: rgba(7, 13, 23, 0.45);
+}
+
+.seo-product-gallery {
+  display: flex;
+  gap: 12px;
+  padding: 18px;
+  overflow-x: auto;
+}
+
+.seo-product-gallery img {
+  width: min(100%, 620px);
+  max-height: 480px;
+  flex: 0 0 min(100%, 620px);
+  aspect-ratio: 4 / 3;
+  border-radius: 14px;
+  object-fit: contain;
+  background: var(--bg-soft);
+}
+
+.seo-product-copy {
+  display: grid;
+  justify-items: start;
+  gap: 14px;
+  padding: clamp(20px, 4vw, 36px);
+}
+
+.seo-product-copy h1 {
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(1.7rem, 5vw, 2.6rem);
+}
+
+.seo-product-copy > p {
+  margin: 0;
+}
+
+.seo-product-copy .marketplace-product-price {
+  color: var(--accent);
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+
+.seo-product-copy .primary-btn {
+  text-decoration: none;
+}
+
 .marketplace-detail-image {
   display: block;
   width: 100%;
   max-height: 320px;
-  aspect-ratio: 16 / 8;
-  object-fit: cover;
+  aspect-ratio: 4 / 3;
+  object-fit: contain;
   background: var(--bg-soft);
+}
+
+.marketplace-detail-thumbnails {
+  display: flex;
+  gap: 10px;
+  padding: 0 18px 16px;
+  overflow-x: auto;
+}
+
+.marketplace-detail-thumbnail {
+  flex: 0 0 76px;
+  width: 76px;
+  height: 64px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.marketplace-detail-thumbnail[aria-pressed="true"] {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 2px rgba(96, 216, 255, 0.2);
+}
+
+.marketplace-detail-thumbnail img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
 }
 
 .marketplace-detail-copy {
@@ -3862,7 +4057,7 @@ h1, h2, h3, h4 {
   margin: 0;
   color: var(--muted);
   line-height: 1.75;
-  white-space: pre-line;
+  overflow-wrap: anywhere;
 }
 
 .marketplace-detail-price {
