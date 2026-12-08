@@ -25,6 +25,8 @@ const product = {
 test('sitemap contains a shareable URL and last modification date for each product', () => {
   const sitemap = buildSitemap([product]);
 
+  assert.match(sitemap, /xmlns:xsi="http:\/\/www\.w3\.org\/2001\/XMLSchema-instance"/);
+  assert.match(sitemap, /xsi:schemaLocation="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9 http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9\/sitemap\.xsd"/);
   assert.match(sitemap, /\/products\/usb-c-adapter\.html/);
   assert.match(sitemap, /<lastmod>2026-12-01T10:00:00\.000Z<\/lastmod>/);
   assert.doesNotMatch(sitemap, /product-123/);
