@@ -89,15 +89,22 @@ full details in a centered dialog, and start an order in WhatsApp; the site does
 not take online payments.
 
 The home page also displays the three most recently published Marketplace
-products. Product cards open the live product detail dialog immediately, and
-generated `/products/<id>.html` pages provide crawlable product content,
-related products, a gallery, canonical/Open Graph metadata and Product JSON-LD.
+products. Product cards use descriptive slugs and open a live product detail
+route immediately; generated `/products/<slug>.html` pages provide crawlable
+product content, related products, a gallery, canonical/Open Graph metadata and
+Product JSON-LD. Category links lead to generated `/categories/<slug>.html`
+pages with crawlable links to every product in that category. Previously shared
+UUID product URLs redirect to their canonical slug pages.
 
 The `Publish Marketplace Pages` GitHub Actions workflow refreshes the product
-pages, static homepage and Marketplace links, sitemap and Merchant Center feed
-hourly from published Supabase products, then deploys the complete static site
-to GitHub Pages. It uses only the public Supabase key and does not commit
-database content or require a service-role key. To enable automatic publishing,
+and category pages, static homepage and Marketplace links, sitemap and Merchant
+Center feed hourly from published Supabase products, then deploys the complete
+static site to GitHub Pages. Slugs are generated from product names, with a
+short ID suffix only when names would otherwise collide. The live
+`product.html?slug=<slug>` route handles new products between scheduled builds
+and sets a clean static canonical URL after Supabase data loads. It uses only
+the public Supabase key and does not commit database content or require a
+service-role key. To enable automatic publishing,
 set the repository's **Settings → Pages → Build and deployment → Source** to
 **GitHub Actions** once. The workflow can also be started manually from the
 Actions tab. Newly added products appear in the live catalog immediately; the
@@ -105,6 +112,8 @@ generated search pages and sitemap are refreshed on the next scheduled run.
 Submit
 `https://agam3dsol.com.lk/google-merchant-feed.xml` as a scheduled product
 source in Google Merchant Center, and submit the sitemap in Search Console.
+`robots.txt` allows product and category pages while disallowing filter/sort
+query variants. The sitemap contains only canonical product and category URLs.
 Google controls when pages are crawled and indexed; publishing and sitemap
 discovery cannot guarantee search placement.
 

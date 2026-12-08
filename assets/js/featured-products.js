@@ -1,4 +1,5 @@
 import { supabase, supabaseConfigured } from './supabase-client.js';
+import { buildProductSlugMap } from './product-slugs.js';
 
 const productGrid = document.querySelector('#featuredProductsGrid');
 const productsStatus = document.querySelector('#featuredProductsStatus');
@@ -25,11 +26,13 @@ function activeDiscount(product, now = Date.now()) {
   return discountedPrice < originalPrice ? { originalPrice, discountedPrice } : null;
 }
 
-function renderProduct(product) {
+function renderProduct(product, productSlugs) {
   const link = document.createElement('a');
   link.className = 'marketplace-product-card featured-product-card';
-  const productUrl = new URL('marketplace.html', window.location.href);
-  productUrl.searchParams.set('product', product.id);
+  const slug = productSlugs.get(String(product.id));
+  if (!slug) throw new Error(`Missing product URL slug for ${product.id}.`);
+  const productUrl = new URL('/product.html', window.location.origin);
+  productUrl.searchParams.set('slug', slug);
   link.href = productUrl.toString();
   link.setAttribute('aria-label', `View ${product.name} in the Marketplace`);
 
@@ -83,26 +86,33 @@ async function loadFeaturedProducts() {
     return;
   }
 
-  const { data, error } = await supabase
-    .from('marketplace_products')
-    .select('id, name, short_description, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, image_path, created_at')
-    .eq('is_published', true)
-    .order('created_at', { ascending: false })
-    .limit(3);
+  const allProducts = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error } = await supabase
+      .from('marketplace_products')
+      .select('id, name, short_description, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, image_path, created_at')
+      .eq('is_published', true)
+      .order('created_at', { ascending: false })
+      .range(from, from + 999);
 
-  if (error) {
-    console.error('Unable to load featured Marketplace products:', error.message);
-    productsStatus.textContent = 'Recent products are temporarily unavailable. Browse the Marketplace for updates.';
-    return;
+    if (error) {
+      console.error('Unable to load featured Marketplace products:', error.message);
+      productsStatus.textContent = 'Recent products are temporarily unavailable. Browse the Marketplace for updates.';
+      return;
+    }
+
+    allProducts.push(...data);
+    if (data.length < 1000) break;
   }
 
   productGrid.replaceChildren();
-  if (!data.length) {
+  if (!allProducts.length) {
     productsStatus.textContent = 'New Marketplace products will appear here soon.';
     return;
   }
 
-  data.forEach(renderProduct);
+  const productSlugs = buildProductSlugMap(allProducts);
+  allProducts.slice(0, 3).forEach((product) => renderProduct(product, productSlugs));
   productsStatus.hidden = true;
 }
 

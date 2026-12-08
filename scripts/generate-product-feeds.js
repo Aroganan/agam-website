@@ -2,6 +2,7 @@ import { mkdir, readFile, readdir, unlink, writeFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { SUPABASE_ANON_KEY, SUPABASE_URL } from '../assets/js/supabase-config.js';
+import { buildCategorySlugMap, buildProductSlugMap } from '../assets/js/product-slugs.js';
 
 const SITE_URL = 'https://agam3dsol.com.lk';
 const PAGE_PATHS = [
@@ -17,6 +18,7 @@ const PAGE_PATHS = [
 const PAGE_SIZE = 1000;
 const OUTPUT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PRODUCT_PAGES_DIR = path.join(OUTPUT_DIR, 'products');
+const CATEGORY_PAGES_DIR = path.join(OUTPUT_DIR, 'categories');
 
 function escapeXml(value) {
   return String(value ?? '')
@@ -27,8 +29,16 @@ function escapeXml(value) {
     .replace(/'/g, '&apos;');
 }
 
-function productUrl(product) {
-  return new URL(`/products/${encodeURIComponent(product.id)}.html`, SITE_URL).toString();
+function productUrl(product, productSlugs) {
+  const slug = productSlugs.get(String(product.id));
+  if (!slug) throw new Error(`Missing generated slug for product ${product.id}.`);
+  return new URL(`/products/${encodeURIComponent(slug)}.html`, SITE_URL).toString();
+}
+
+function categoryUrl(category, categorySlugs) {
+  const slug = categorySlugs.get(category);
+  if (!slug) throw new Error(`Missing generated slug for category ${category}.`);
+  return new URL(`/categories/${encodeURIComponent(slug)}.html`, SITE_URL).toString();
 }
 
 function productImageUrl(imagePath) {
@@ -116,11 +126,10 @@ function productDescription(product) {
   return sanitizeDescriptionMarkup(product.description || product.short_description || '');
 }
 
-export function buildStaticProductLinks(products) {
-  return products.map((product) => {
-    const image = productImageUrl(product.image_path);
-    const shortDescription = String(product.short_description || '').replace(/\s+/g, ' ').trim();
-    return `<a class="marketplace-product-card" href="${escapeHtml(productUrl(product))}" aria-label="View ${escapeHtml(product.name)} product details">
+function buildProductCard(product, productSlugs) {
+  const image = productImageUrl(product.image_path);
+  const shortDescription = String(product.short_description || '').replace(/\s+/g, ' ').trim();
+  return `<a class="marketplace-product-card" href="${escapeHtml(productUrl(product, productSlugs))}" aria-label="View ${escapeHtml(product.name)} product details">
   <div class="marketplace-product-image-frame"><img src="${escapeHtml(image)}" alt="${escapeHtml(product.name)}" loading="lazy" decoding="async" /></div>
   <div class="marketplace-product-details">
     <h3>${escapeHtml(product.name)}</h3>
@@ -128,14 +137,28 @@ export function buildStaticProductLinks(products) {
     <span class="marketplace-view-details">View details →</span>
   </div>
 </a>`;
-  }).join('\n');
 }
 
-async function updateGeneratedProductLinks(filePath, products) {
+export function buildStaticProductLinks(products, { includeCategories = false, allProducts = products } = {}) {
+  const productSlugs = buildProductSlugMap(allProducts);
+  const categories = [...new Set(allProducts.map((product) => String(product.category || '').trim()).filter(Boolean))].sort();
+  const categorySlugs = buildCategorySlugMap(categories);
+  const categoryNavigation = includeCategories && categories.length
+    ? `<nav class="marketplace-category-links" aria-label="Product categories">
+${categories.map((category) => `<a href="${escapeHtml(categoryUrl(category, categorySlugs))}">${escapeHtml(category)}</a>`).join('\n')}
+</nav>`
+    : '';
+  return [
+    categoryNavigation,
+    ...products.map((product) => buildProductCard(product, productSlugs)),
+  ].filter(Boolean).join('\n');
+}
+
+async function updateGeneratedProductLinks(filePath, products, options) {
   const source = await readFile(filePath, 'utf8');
   const markers = /(<!-- GENERATED_PRODUCT_LINKS_START -->)[\s\S]*?(<!-- GENERATED_PRODUCT_LINKS_END -->)/;
   if (!markers.test(source)) throw new Error(`Missing generated product-link markers in ${path.basename(filePath)}.`);
-  const markup = buildStaticProductLinks(products);
+  const markup = buildStaticProductLinks(products, options);
   const updated = source.replace(markers, (match, start, end) => `${start}\n${markup}\n            ${end}`);
   await writeFile(filePath, updated, 'utf8');
 }
@@ -147,15 +170,21 @@ function validLastModified(value) {
 }
 
 export function buildSitemap(products) {
+  const productSlugs = buildProductSlugMap(products);
+  const categories = [...new Set(products.map((product) => String(product.category || '').trim()).filter(Boolean))].sort();
+  const categorySlugs = buildCategorySlugMap(categories);
   const urls = PAGE_PATHS.map((route) => `  <url><loc>${escapeXml(new URL(route, SITE_URL).toString())}</loc></url>`);
   products.forEach((product) => {
     const lastModified = validLastModified(product.updated_at || product.created_at);
     urls.push([
       '  <url>',
-      `    <loc>${escapeXml(productUrl(product))}</loc>`,
+      `    <loc>${escapeXml(productUrl(product, productSlugs))}</loc>`,
       lastModified ? `    <lastmod>${lastModified}</lastmod>` : '',
       '  </url>',
     ].filter(Boolean).join('\n'));
+  });
+  categories.forEach((category) => {
+    urls.push(`  <url><loc>${escapeXml(categoryUrl(category, categorySlugs))}</loc></url>`);
   });
 
   return [
@@ -168,13 +197,14 @@ export function buildSitemap(products) {
 }
 
 export function buildMerchantFeed(products) {
+  const productSlugs = buildProductSlugMap(products);
   const items = products.map((product) => {
     const [imagePath, ...additionalImagePaths] = productImagePaths(product);
     const fields = [
       ['g:id', product.id],
       ['g:title', product.name],
       ['g:description', plainDescriptionText(product.description || product.short_description || '')],
-      ['g:link', productUrl(product)],
+      ['g:link', productUrl(product, productSlugs)],
       ['g:image_link', productImageUrl(imagePath)],
       ['g:availability', product.is_available ? 'in_stock' : 'out_of_stock'],
       ['g:price', `${Number(product.price_amount).toFixed(2)} ${product.currency_code}`],
@@ -210,7 +240,7 @@ function relatedProducts(product, catalog) {
   return (related.length ? related : others).slice(0, 4);
 }
 
-function buildRelatedProducts(product, catalog) {
+function buildRelatedProducts(product, catalog, productSlugs) {
   const related = relatedProducts(product, catalog);
   if (!related.length) return '';
 
@@ -218,7 +248,7 @@ function buildRelatedProducts(product, catalog) {
     ? `More in ${product.category}`
     : 'You might also like';
   const items = related.map((candidate) => (
-    `<a class="marketplace-related-product" href="${escapeHtml(productUrl(candidate))}" aria-label="View ${escapeHtml(candidate.name)}">
+    `<a class="marketplace-related-product" href="${escapeHtml(productUrl(candidate, productSlugs))}" aria-label="View ${escapeHtml(candidate.name)}">
   <img src="${escapeHtml(productImageUrl(candidate.image_path))}" alt="" loading="lazy" decoding="async" />
   <span class="marketplace-related-details"><strong>${escapeHtml(candidate.name)}</strong><small>${escapeHtml(candidate.category || 'AGAM Marketplace')}</small></span>
 </a>`
@@ -231,15 +261,18 @@ function buildRelatedProducts(product, catalog) {
 }
 
 export function buildProductPage(product, catalog = [product]) {
+  const productSlugs = buildProductSlugMap(catalog);
+  const categories = [...new Set(catalog.map((item) => String(item.category || '').trim()).filter(Boolean))].sort();
+  const categorySlugs = buildCategorySlugMap(categories);
   const images = productImagePaths(product).map(productImageUrl);
   const description = String(product.short_description || plainDescriptionText(product.description) || `Shop ${product.name} from AGAM 3D Solutions in Sri Lanka.`)
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 160);
   const price = Number(product.price_amount).toFixed(2);
-  const canonical = productUrl(product);
-  const orderUrl = new URL('/marketplace.html', SITE_URL);
-  orderUrl.searchParams.set('product', product.id);
+  const canonical = productUrl(product, productSlugs);
+  const orderUrl = new URL('/product.html', SITE_URL);
+  orderUrl.searchParams.set('slug', productSlugs.get(String(product.id)));
   const thumbnailsMarkup = images.length > 1
     ? `<div class="seo-product-thumbnails" role="group" aria-label="More product images">
 ${images.map((image, index) => `<button class="seo-product-thumbnail" type="button" data-product-image="${escapeHtml(image)}" data-product-alt="${escapeHtml(`${product.name} image ${index + 1}`)}" aria-label="Show product image ${index + 1}" aria-pressed="${index === 0}">
@@ -247,7 +280,7 @@ ${images.map((image, index) => `<button class="seo-product-thumbnail" type="butt
 </button>`).join('\n')}
 </div>`
     : '';
-  const relatedMarkup = buildRelatedProducts(product, catalog);
+  const relatedMarkup = buildRelatedProducts(product, catalog, productSlugs);
   const schema = {
     '@context': 'https://schema.org',
     '@type': 'Product',
@@ -285,7 +318,7 @@ ${images.map((image, index) => `<button class="seo-product-thumbnail" type="butt
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
     <link rel="shortcut icon" href="/favicon.ico" />
-    <link rel="stylesheet" href="../assets/css/styles.css?v=12" />
+    <link rel="stylesheet" href="../assets/css/styles.css?v=13" />
     <script type="application/ld+json">${schemaJson}</script>
   </head>
   <body class="marketing-page">
@@ -296,12 +329,13 @@ ${images.map((image, index) => `<button class="seo-product-thumbnail" type="butt
           <div class="seo-product-image-stage">
             <img class="seo-product-main-image" data-product-main-image src="${escapeHtml(images[0] || '')}" alt="${escapeHtml(product.name)}" decoding="async" />
           </div>
-${thumbnailsMarkup ? `          ${thumbnailsMarkup}\n` : ''}
+${thumbnailsMarkup ? `          ${thumbnailsMarkup.replace('role="group"', 'data-product-thumbnails role="group"')}\n` : ''}
         </section>
         <div class="seo-product-copy">
           <p class="eyebrow">AGAM Marketplace</p>
           <h1>${escapeHtml(product.name)}</h1>
           ${product.brand ? `<p>${escapeHtml(product.brand)}</p>` : ''}
+          ${product.category ? `<p class="marketplace-product-category"><a href="../categories/${escapeHtml(categorySlugs.get(String(product.category).trim()) || '')}.html">${escapeHtml(product.category)}</a></p>` : ''}
           <p class="marketplace-product-price">${escapeHtml(product.currency_code)} ${escapeHtml(price)}</p>
           <p class="marketplace-detail-short-description">${escapeHtml(product.short_description || '')}</p>
           ${product.description ? `<div class="marketplace-detail-description">${productDescription(product)}</div>` : ''}
@@ -311,7 +345,64 @@ ${thumbnailsMarkup ? `          ${thumbnailsMarkup}\n` : ''}
       </article>
       ${relatedMarkup}
     </main>
-    <script type="module" src="../assets/js/product-page.js?v=1"></script>
+    <script type="module" src="../assets/js/product-page.js?v=2"></script>
+  </body>
+</html>
+`;
+}
+
+export function buildLegacyProductRedirect(product, canonicalUrl) {
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
+    <meta http-equiv="refresh" content="0;url=${escapeHtml(canonicalUrl)}" />
+    <title>${escapeHtml(product.name)} | AGAM 3D Solutions</title>
+  </head>
+  <body>
+    <p>This product has a new address: <a href="${escapeHtml(canonicalUrl)}">${escapeHtml(product.name)}</a>.</p>
+    <script>window.location.replace(${JSON.stringify(canonicalUrl)});</script>
+  </body>
+</html>
+`;
+}
+
+export function buildCategoryPage(category, products, productSlugs, categorySlugs) {
+  const categorySlug = categorySlugs.get(category);
+  const canonical = categoryUrl(category, categorySlugs);
+  const categoryProducts = products.filter((product) => String(product.category || '').trim() === category);
+  const productCards = categoryProducts.map((product) => buildProductCard(product, productSlugs)).join('\n');
+  const description = `Browse ${category} products from AGAM 3D Solutions in Sri Lanka. Explore product details and order through WhatsApp.`;
+
+  return `<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="${escapeHtml(description)}" />
+    <link rel="canonical" href="${escapeHtml(canonical)}" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="${escapeHtml(category)} Products | AGAM 3D Solutions" />
+    <meta property="og:description" content="${escapeHtml(description)}" />
+    <meta property="og:url" content="${escapeHtml(canonical)}" />
+    <title>${escapeHtml(category)} Products | AGAM 3D Solutions</title>
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
+    <link rel="shortcut icon" href="/favicon.ico" />
+    <link rel="stylesheet" href="../assets/css/styles.css?v=13" />
+  </head>
+  <body class="marketing-page">
+    <main class="seo-product-page seo-category-page">
+      <a class="seo-product-back" href="../marketplace.html">← Back to Marketplace</a>
+      <p class="eyebrow">AGAM Marketplace Category</p>
+      <h1>${escapeHtml(category)} Products</h1>
+      <p>${escapeHtml(description)}</p>
+      <section class="marketplace-product-grid" aria-label="${escapeHtml(category)} products">
+        ${productCards}
+      </section>
+    </main>
   </body>
 </html>
 `;
@@ -368,23 +459,45 @@ async function fetchPublishedProducts() {
 async function generateProductFeeds() {
   const products = await fetchPublishedProducts();
   await mkdir(PRODUCT_PAGES_DIR, { recursive: true });
-  const generatedFiles = new Set(products.map((product) => `${product.id}.html`));
+  await mkdir(CATEGORY_PAGES_DIR, { recursive: true });
+  const productSlugs = buildProductSlugMap(products);
+  const categories = [...new Set(products.map((product) => String(product.category || '').trim()).filter(Boolean))].sort();
+  const categorySlugs = buildCategorySlugMap(categories);
+  const generatedFiles = new Set(products.flatMap((product) => [
+    `${productSlugs.get(String(product.id))}.html`,
+    `${product.id}.html`,
+  ]));
   const existingFiles = await readdir(PRODUCT_PAGES_DIR);
   await Promise.all(existingFiles
-    .filter((name) => /^[0-9a-f-]+\.html$/i.test(name) && !generatedFiles.has(name))
+    .filter((name) => name.endsWith('.html') && !generatedFiles.has(name))
     .map((name) => unlink(path.join(PRODUCT_PAGES_DIR, name))));
+  const generatedCategoryFiles = new Set(categories.map((category) => `${categorySlugs.get(category)}.html`));
+  const existingCategoryFiles = await readdir(CATEGORY_PAGES_DIR);
+  await Promise.all(existingCategoryFiles
+    .filter((name) => name.endsWith('.html') && !generatedCategoryFiles.has(name))
+    .map((name) => unlink(path.join(CATEGORY_PAGES_DIR, name))));
   await Promise.all([
     writeFile(path.join(OUTPUT_DIR, 'sitemap.xml'), buildSitemap(products), 'utf8'),
     writeFile(path.join(OUTPUT_DIR, 'google-merchant-feed.xml'), buildMerchantFeed(products), 'utf8'),
-    updateGeneratedProductLinks(path.join(OUTPUT_DIR, 'index.html'), products.slice(0, 3)),
-    updateGeneratedProductLinks(path.join(OUTPUT_DIR, 'marketplace.html'), products),
+    updateGeneratedProductLinks(path.join(OUTPUT_DIR, 'index.html'), products.slice(0, 3), { allProducts: products }),
+    updateGeneratedProductLinks(path.join(OUTPUT_DIR, 'marketplace.html'), products, { includeCategories: true }),
     ...products.map((product) => writeFile(
-      path.join(PRODUCT_PAGES_DIR, `${product.id}.html`),
+      path.join(PRODUCT_PAGES_DIR, `${productSlugs.get(String(product.id))}.html`),
       buildProductPage(product, products),
       'utf8',
     )),
+    ...products.map((product) => writeFile(
+      path.join(PRODUCT_PAGES_DIR, `${product.id}.html`),
+      buildLegacyProductRedirect(product, productUrl(product, productSlugs)),
+      'utf8',
+    )),
+    ...categories.map((category) => writeFile(
+      path.join(CATEGORY_PAGES_DIR, `${categorySlugs.get(category)}.html`),
+      buildCategoryPage(category, products, productSlugs, categorySlugs),
+      'utf8',
+    )),
   ]);
-  console.log(`Generated sitemap.xml, Google Merchant feed, ${products.length} product pages, and static homepage/Marketplace links.`);
+  console.log(`Generated sitemap.xml, Google Merchant feed, ${products.length} slug product pages, ${categories.length} category pages, and static homepage/Marketplace links.`);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

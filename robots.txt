@@ -1,5 +1,7 @@
 User-agent: *
 Allow: /
 Disallow: /admin/
+Disallow: /*?*sorting=
+Disallow: /*?*filter=
 
 Sitemap: https://agam3dsol.com.lk/sitemap.xml

@@ -1,5 +1,6 @@
 import { supabase, supabaseConfigured } from './supabase-client.js';
 import { richHtmlToText, sanitizeRichHtml } from './rich-text.js';
+import { buildProductSlugMap } from './product-slugs.js';
 
 const productGrid = document.querySelector('#marketplaceProducts');
 const marketplaceStatus = document.querySelector('#marketplaceStatus');
@@ -14,6 +15,7 @@ const marketplaceIntro = document.querySelector('.marketplace-intro');
 const defaultHeading = marketplaceHeading.textContent;
 const defaultIntro = marketplaceIntro.textContent;
 let products = [];
+let productSlugs = new Map();
 let productsLoaded = false;
 
 function productImagePaths(product) {
@@ -54,13 +56,17 @@ function activeDiscount(product, now = Date.now()) {
 }
 
 function productUrl(product) {
-  const url = new URL('marketplace.html', window.location.href);
-  url.searchParams.set('product', product.id);
+  const slug = productSlugs.get(String(product.id));
+  if (!slug) throw new Error(`Missing product URL slug for ${product.id}.`);
+  const url = new URL('/product.html', window.location.origin);
+  url.searchParams.set('slug', slug);
   return url;
 }
 
 function canonicalProductUrl(product) {
-  return new URL(`/products/${encodeURIComponent(product.id)}.html`, window.location.origin);
+  const slug = productSlugs.get(String(product.id));
+  if (!slug) throw new Error(`Missing product URL slug for ${product.id}.`);
+  return new URL(`/products/${encodeURIComponent(slug)}.html`, window.location.origin);
 }
 
 function setMetaContent(selector, content, attribute = 'content') {
@@ -442,7 +448,9 @@ function renderProducts() {
     ].join(' ').toLocaleLowerCase();
     return searchable.includes(query) && (!selectedCategory || product.category === selectedCategory);
   });
+  const categoryLinks = productGrid.querySelector('.marketplace-category-links');
   productGrid.replaceChildren();
+  if (categoryLinks) productGrid.append(categoryLinks);
   sortProducts(filtered).forEach(renderProduct);
   if (!filtered.length) {
     showStatus(products.length ? 'No products match your search. Try another name or keyword.' : 'New products are on the way. Please check back soon.');
@@ -480,6 +488,7 @@ async function loadProducts() {
   }
 
   products = data;
+  productSlugs = buildProductSlugMap(products);
   productsLoaded = true;
   const selectedCategory = categorySelect.value;
   const categories = [...new Set(data.map((product) => product.category).filter(Boolean))]
@@ -493,7 +502,8 @@ async function loadProducts() {
   const requestedProduct = products.find((product) => String(product.id) === requestedProductId);
   if (requestedProduct) {
     updateProductMetadata(requestedProduct);
-    openProductDetails(requestedProduct);
+    const newUrl = productUrl(requestedProduct).toString();
+    if (window.location.href !== newUrl) window.location.replace(newUrl);
   }
 }
 

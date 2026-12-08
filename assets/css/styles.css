@@ -4058,6 +4058,21 @@ h1, h2, h3, h4 {
   text-decoration: none;
 }
 
+.seo-category-page > h1 {
+  margin: 0 0 12px;
+  font-family: "Manrope", sans-serif;
+  font-size: clamp(1.7rem, 5vw, 2.6rem);
+}
+
+.seo-category-page > p:not(.eyebrow) {
+  max-width: 720px;
+  color: var(--muted);
+}
+
+.seo-category-page .marketplace-product-grid {
+  margin-top: 24px;
+}
+
 .seo-product-related {
   margin-top: 40px;
   padding-top: 24px;
@@ -4190,6 +4205,29 @@ h1, h2, h3, h4 {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(155px, 1fr));
   gap: 10px;
+}
+
+.marketplace-category-links {
+  display: flex;
+  grid-column: 1 / -1;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.marketplace-category-links a {
+  display: inline-flex;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.marketplace-category-links a:hover,
+.marketplace-category-links a:focus-visible {
+  border-color: rgba(96, 216, 255, 0.55);
+  color: var(--text);
 }
 
 .marketplace-related-product {
