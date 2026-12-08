@@ -58,7 +58,7 @@ function activeDiscount(product, now = Date.now()) {
 function productUrl(product) {
   const slug = productSlugs.get(String(product.id));
   if (!slug) throw new Error(`Missing product URL slug for ${product.id}.`);
-  const url = new URL('/product.html', window.location.origin);
+  const url = new URL('product.html', window.location.href);
   url.searchParams.set('slug', slug);
   return url;
 }

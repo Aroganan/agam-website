@@ -31,7 +31,9 @@ function renderProduct(product, productSlugs) {
   link.className = 'marketplace-product-card featured-product-card';
   const slug = productSlugs.get(String(product.id));
   if (!slug) throw new Error(`Missing product URL slug for ${product.id}.`);
-  const productUrl = new URL('/product.html', window.location.origin);
+  // Keep the link relative to the site root. This works both when the site is
+  // hosted at a domain and when it is previewed directly from the workspace.
+  const productUrl = new URL('product.html', window.location.href);
   productUrl.searchParams.set('slug', slug);
   link.href = productUrl.toString();
   link.setAttribute('aria-label', `View ${product.name} in the Marketplace`);
