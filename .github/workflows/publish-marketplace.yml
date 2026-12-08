@@ -1,6 +1,9 @@
 name: Publish Marketplace Pages
 
 on:
+  push:
+    branches:
+      - main
   schedule:
     - cron: '17 * * * *'
   workflow_dispatch:
@@ -31,6 +34,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
+      - name: Validate marketplace generation
+        run: |
+          npm run test:product-feeds
+          npm run test:pricing
 
       - name: Generate product pages and sitemap
         run: npm run generate:product-feeds
