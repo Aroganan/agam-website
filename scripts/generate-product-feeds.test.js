@@ -68,7 +68,15 @@ test('static product page contains crawlable product content and safe metadata',
   assert.match(page, /https:\/\/schema\.org\/OutOfStock/);
   assert.match(page, /<link rel="canonical" href="https:\/\/agam3dsol\.com\.lk\/products\/adapter\.html"/);
   assert.match(page, /"priceCurrency":"LKR"/);
+  assert.match(page, /"@type":"BreadcrumbList"/);
   assert.doesNotMatch(page, /<script>alert/);
+});
+
+test('product pages include verified ratings only when rating data exists', () => {
+  const page = buildProductPage({ ...product, rating: 4.5, rating_count: 12 });
+  assert.match(page, /"@type":"AggregateRating"/);
+  assert.match(page, /"ratingValue":4\.5/);
+  assert.match(page, /"ratingCount":12/);
 });
 
 test('static descriptions preserve supported formatting while removing unsafe markup', () => {

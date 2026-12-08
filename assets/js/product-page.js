@@ -27,7 +27,7 @@ function imagePathsFor(product) {
 }
 
 async function queryProducts(supabase, includeGallery) {
-  const fields = 'id,name,brand,category,short_description,description,keywords,price_amount,currency_code,image_path,is_available,created_at';
+  const fields = 'id,name,brand,category,short_description,description,keywords,price_amount,currency_code,image_path,is_available,rating,rating_count,created_at';
   const selectedFields = includeGallery ? `${fields},image_paths` : fields;
   const products = [];
 

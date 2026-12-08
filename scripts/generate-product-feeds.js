@@ -299,7 +299,28 @@ ${images.map((image, index) => `<button class="seo-product-thumbnail" type="butt
   };
   if (product.brand) schema.brand = { '@type': 'Brand', name: product.brand };
   if (product.category) schema.category = product.category;
+  const rating = Number(product.rating);
+  const ratingCount = Number(product.rating_count);
+  if (Number.isFinite(rating) && rating >= 0 && rating <= 5 && Number.isInteger(ratingCount) && ratingCount > 0) {
+    schema.aggregateRating = {
+      '@type': 'AggregateRating',
+      ratingValue: rating,
+      bestRating: 5,
+      worstRating: 0,
+      ratingCount,
+    };
+  }
   const schemaJson = JSON.stringify(schema).replace(/</g, '\\u003c');
+  const breadcrumbJson = JSON.stringify({
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'Home', item: `${SITE_URL}/` },
+      { '@type': 'ListItem', position: 2, name: 'Marketplace', item: `${SITE_URL}/marketplace.html` },
+      ...(product.category ? [{ '@type': 'ListItem', position: 3, name: product.category, item: categoryUrl(product.category, categorySlugs) }] : []),
+      { '@type': 'ListItem', position: product.category ? 4 : 3, name: product.name, item: canonical },
+    ],
+  }).replace(/</g, '\\u003c');
 
   return `<!DOCTYPE html>
 <html lang="en">
@@ -320,6 +341,7 @@ ${images.map((image, index) => `<button class="seo-product-thumbnail" type="butt
     <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="stylesheet" href="../assets/css/styles.css?v=13" />
     <script type="application/ld+json">${schemaJson}</script>
+    <script type="application/ld+json">${breadcrumbJson}</script>
   </head>
   <body class="marketing-page">
     <main class="seo-product-page">
@@ -426,7 +448,7 @@ async function fetchPublishedProducts() {
       'Range-Unit': 'items',
       Range: `${offset}-${offset + PAGE_SIZE - 1}`,
     };
-    const fields = 'id,name,brand,category,short_description,description,keywords,price_amount,currency_code,image_path,is_available,created_at,updated_at';
+    const fields = 'id,name,brand,category,short_description,description,keywords,price_amount,currency_code,image_path,is_available,rating,rating_count,created_at,updated_at';
     url.searchParams.set('select', galleryFieldAvailable ? `${fields},image_paths` : fields);
 
     let response = await fetch(url, { headers: requestHeaders });
