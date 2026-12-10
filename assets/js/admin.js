@@ -23,6 +23,11 @@ const productDescriptionEditor = document.querySelector('#productDescriptionEdit
 const productDescriptionInput = productForm.elements.description;
 const enquiryList = document.querySelector('#enquiryList');
 const enquiryStatus = document.querySelector('#enquiryStatus');
+const salesForm = document.querySelector('#salesForm');
+const salesStatus = document.querySelector('#salesStatus');
+const salesList = document.querySelector('#salesList');
+const salesSummary = document.querySelector('#salesSummary');
+const saveSaleButton = document.querySelector('#saveSaleButton');
 let editingProduct = null;
 let savedDescriptionSelection = null;
 
@@ -464,6 +469,115 @@ async function loadEnquiries() {
   });
 }
 
+function salesErrorMessage(error) {
+  if (error.code === '42P01' || error.code === '42703' || /relation .*marketplace_sales|column .* does not exist/i.test(error.message)) {
+    return 'Sales dashboard needs its database table. Run backend/marketplace-sales-migration.sql in Supabase, then refresh this page.';
+  }
+  return `Could not load sales: ${error.message}`;
+}
+
+function salesTotalsByCurrency(sales, value) {
+  return sales.reduce((totals, item) => {
+    const currency = item.currency_code || 'LKR';
+    totals[currency] = (totals[currency] || 0) + Number(item[value]) * Number(item.quantity_sold);
+    return totals;
+  }, {});
+}
+
+function formatSalesTotals(totals) {
+  const entries = Object.entries(totals);
+  return entries.length ? entries.map(([currency, amount]) => formatProductPrice(amount, currency)).join(' · ') : '—';
+}
+
+function renderSalesSummary(sales) {
+  const units = sales.reduce((total, item) => total + Number(item.quantity_sold), 0);
+  const revenue = salesTotalsByCurrency(sales, 'sold_price');
+  const cost = salesTotalsByCurrency(sales, 'buy_price');
+  const profit = Object.fromEntries(new Set([...Object.keys(revenue), ...Object.keys(cost)]).entries()
+    .map(([currency]) => [currency, (revenue[currency] || 0) - (cost[currency] || 0)]));
+  const cards = [
+    ['Units sold', units.toLocaleString()],
+    ['Revenue', formatSalesTotals(revenue)],
+    ['Buying cost', formatSalesTotals(cost)],
+    ['Gross profit', formatSalesTotals(profit)],
+  ];
+  salesSummary.replaceChildren(...cards.map(([label, value]) => {
+    const card = document.createElement('article');
+    card.className = 'admin-sales-stat';
+    const valueElement = document.createElement('strong');
+    valueElement.textContent = value;
+    const labelElement = document.createElement('span');
+    labelElement.textContent = label;
+    card.append(valueElement, labelElement);
+    return card;
+  }));
+}
+
+async function loadSalesDashboard() {
+  const [{ data: products, error: productsError }, { data: sales, error: salesError }] = await Promise.all([
+    supabase.from('marketplace_products').select('id, name, price_amount, currency_code').order('name', { ascending: true }),
+    supabase.from('marketplace_sales').select('id, product_id, quantity_sold, buy_price, sold_price, currency_code, sold_at, notes, created_at, marketplace_products(name)').order('sold_at', { ascending: false }).order('created_at', { ascending: false }).limit(200),
+  ]);
+  if (productsError) throw new Error(salesErrorMessage(productsError));
+  if (salesError) throw new Error(salesErrorMessage(salesError));
+
+  const productSelect = salesForm.elements.product_id;
+  productSelect.replaceChildren(new Option('Choose a product', ''));
+  products.forEach((product) => {
+    const option = new Option(`${product.name} · ${formatProductPrice(product.price_amount, product.currency_code)}`, product.id);
+    option.dataset.currency = product.currency_code;
+    option.dataset.price = product.price_amount;
+    productSelect.append(option);
+  });
+
+  renderSalesSummary(sales);
+  salesList.replaceChildren();
+  if (!sales.length) {
+    salesList.textContent = 'No sales recorded yet.';
+    return;
+  }
+
+  sales.forEach((item) => {
+    const relatedProduct = Array.isArray(item.marketplace_products) ? item.marketplace_products[0] : item.marketplace_products;
+    const currency = item.currency_code || 'LKR';
+    const revenue = Number(item.sold_price) * Number(item.quantity_sold);
+    const cost = Number(item.buy_price) * Number(item.quantity_sold);
+    const card = document.createElement('article');
+    card.className = 'admin-sale-card';
+    const details = document.createElement('div');
+    const title = document.createElement('strong');
+    title.textContent = relatedProduct?.name || 'Deleted product';
+    const meta = document.createElement('p');
+    meta.textContent = `${item.sold_at} · ${item.quantity_sold} unit${Number(item.quantity_sold) === 1 ? '' : 's'} · ${formatProductPrice(item.sold_price, currency)} each`;
+    const numbers = document.createElement('p');
+    numbers.textContent = `Revenue ${formatProductPrice(revenue, currency)} · Cost ${formatProductPrice(cost, currency)} · Profit ${formatProductPrice(revenue - cost, currency)}`;
+    details.append(title, meta, numbers);
+    if (item.notes) {
+      const note = document.createElement('p');
+      note.textContent = item.notes;
+      details.append(note);
+    }
+    const deleteButton = document.createElement('button');
+    deleteButton.className = 'secondary-btn danger-btn';
+    deleteButton.type = 'button';
+    deleteButton.textContent = 'Delete';
+    deleteButton.addEventListener('click', async () => {
+      if (!window.confirm(`Delete this sale record for ${title.textContent}?`)) return;
+      deleteButton.disabled = true;
+      const { error } = await supabase.from('marketplace_sales').delete().eq('id', item.id);
+      if (error) {
+        showStatus(salesStatus, `Could not delete sale: ${error.message}`, true);
+        deleteButton.disabled = false;
+        return;
+      }
+      showStatus(salesStatus, 'Sale record deleted.');
+      await loadSalesDashboard();
+    });
+    card.append(details, deleteButton);
+    salesList.append(card);
+  });
+}
+
 async function verifyAdmin(user) {
   const { data, error } = await supabase
     .from('admin_users')
@@ -485,6 +599,7 @@ async function verifyAdmin(user) {
     loadGallery().catch((loadError) => showStatus(galleryStatus, `Could not load customer photos: ${loadError.message}`, true)),
     loadProducts().catch((loadError) => showStatus(productStatus, loadError.message, true)),
     loadEnquiries().catch((loadError) => showStatus(enquiryStatus, `Could not load enquiries: ${loadError.message}`, true)),
+    loadSalesDashboard().catch((loadError) => showStatus(salesStatus, loadError.message, true)),
   ]);
 }
 
@@ -785,6 +900,58 @@ if (requireConfiguration()) {
       showStatus(enquiryStatus, 'Enquiries refreshed.');
     } catch (error) {
       showStatus(enquiryStatus, `Could not load enquiries: ${error.message}`, true);
+    }
+  });
+
+  salesForm.elements.sold_at.value = new Date().toISOString().slice(0, 10);
+  salesForm.elements.product_id.addEventListener('change', (event) => {
+    const option = event.target.selectedOptions[0];
+    if (!option?.value) return;
+    salesForm.elements.sold_price.value = option.dataset.price || '';
+    salesForm.elements.sold_price.dataset.auto = 'true';
+  });
+  salesForm.elements.sold_price.addEventListener('input', () => {
+    salesForm.elements.sold_price.dataset.auto = 'false';
+  });
+  salesForm.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const values = new FormData(salesForm);
+    const productOption = salesForm.elements.product_id.selectedOptions[0];
+    const quantity = Number(values.get('quantity_sold'));
+    const buyPrice = Number(values.get('buy_price'));
+    const soldPrice = Number(values.get('sold_price'));
+    if (!productOption?.value || !Number.isInteger(quantity) || quantity < 1 || !Number.isFinite(buyPrice) || buyPrice < 0 || !Number.isFinite(soldPrice) || soldPrice <= 0) {
+      showStatus(salesStatus, 'Choose a product and enter valid units and prices.', true);
+      return;
+    }
+    saveSaleButton.disabled = true;
+    try {
+      const { error } = await supabase.from('marketplace_sales').insert({
+        product_id: productOption.value,
+        quantity_sold: quantity,
+        buy_price: buyPrice,
+        sold_price: soldPrice,
+        currency_code: productOption.dataset.currency || 'LKR',
+        sold_at: values.get('sold_at'),
+        notes: values.get('notes').trim(),
+      });
+      if (error) throw error;
+      salesForm.reset();
+      salesForm.elements.sold_at.value = new Date().toISOString().slice(0, 10);
+      showStatus(salesStatus, 'Sale recorded.');
+      await loadSalesDashboard();
+    } catch (error) {
+      showStatus(salesStatus, `Could not record sale: ${error.message}`, true);
+    } finally {
+      saveSaleButton.disabled = false;
+    }
+  });
+  document.querySelector('#refreshSales').addEventListener('click', async () => {
+    try {
+      await loadSalesDashboard();
+      showStatus(salesStatus, 'Sales dashboard refreshed.');
+    } catch (error) {
+      showStatus(salesStatus, error.message, true);
     }
   });
 

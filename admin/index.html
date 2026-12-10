@@ -67,6 +67,12 @@
               <p>Add products, update prices and photos, or change availability.</p>
               <button class="primary-btn" type="button" data-admin-view="productsPanel" aria-controls="productsPanel" aria-expanded="false">Manage products</button>
             </article>
+            <article class="admin-tool-card admin-tool-card-accent">
+              <p class="eyebrow">05 / Sales tracking</p>
+              <h2>Marketplace sales</h2>
+              <p>Record units sold, buying cost and selling price, then see revenue and profit at a glance.</p>
+              <button class="primary-btn" type="button" data-admin-view="salesPanel" aria-controls="salesPanel" aria-expanded="false">Open sales dashboard</button>
+            </article>
           </div>
         </div>
         <section id="descriptionPanel" class="panel admin-section admin-panel-view" hidden>
@@ -161,6 +167,31 @@
           </form>
           <p id="productStatus" class="admin-status" role="status" aria-live="polite"></p>
           <div id="productList" class="admin-product-list"></div>
+        </section>
+
+        <section id="salesPanel" class="panel admin-section admin-panel-view" hidden>
+          <div class="admin-section-heading">
+            <div><p class="eyebrow">Marketplace management</p><h2>Sales dashboard</h2></div>
+            <button id="refreshSales" class="secondary-btn" type="button">Refresh</button>
+          </div>
+          <button class="secondary-btn admin-back-button" type="button" data-admin-home>Back to admin sections</button>
+          <p class="admin-help">Record each sale or a daily batch. Buying price and selling price are per unit; the dashboard calculates total cost, revenue and gross profit from the units sold.</p>
+          <div id="salesSummary" class="admin-sales-summary" aria-live="polite"></div>
+          <form id="salesForm" class="form-grid admin-sales-form">
+            <label><span>Marketplace product</span><select name="product_id" required><option value="">Choose a product</option></select></label>
+            <div class="two-col">
+              <label><span>Units sold</span><input name="quantity_sold" type="number" min="1" step="1" required /></label>
+              <label><span>Sale date</span><input name="sold_at" type="date" required /></label>
+            </div>
+            <div class="two-col">
+              <label><span>Buying price per unit</span><input name="buy_price" type="number" min="0" step="0.01" required /></label>
+              <label><span>Selling price per unit</span><input name="sold_price" type="number" min="0.01" step="0.01" required /></label>
+            </div>
+            <label><span>Note (optional)</span><input name="notes" type="text" maxlength="500" placeholder="Order, customer or batch note" /></label>
+            <button id="saveSaleButton" class="primary-btn" type="submit">Record sale</button>
+          </form>
+          <p id="salesStatus" class="admin-status" role="status" aria-live="polite"></p>
+          <div id="salesList" class="admin-sales-list"></div>
         </section>
       </section>
     </main>

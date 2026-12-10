@@ -143,12 +143,15 @@ enabled.
    This adds the expanded product fields and five-image gallery, preserves
    existing product prices and descriptions, and backfills each current main
    image. Run it when upgrading an existing deployment too.
-5. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
+5. Run `backend/marketplace-sales-migration.sql` to create the admin-only sales
+   ledger used by the Marketplace sales dashboard. Run it after the marketplace
+   migration when upgrading an existing deployment.
+6. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
    submissions while preserving existing enquiries. This is safe to run on
    deployments using the previous policy.
-6. Run `backend/remove-city-location-copy.sql` to update previously published
+7. Run `backend/remove-city-location-copy.sql` to update previously published
    service-location text to the island-wide delivery wording.
-6. In Supabase Auth, disable public sign-ups and create/invite an account for
+8. In Supabase Auth, disable public sign-ups and create/invite an account for
    the site administrator. Copy that user's UUID into `public.admin_users`
    using the SQL editor:
    `insert into public.admin_users (user_id) values ('YOUR-AUTH-USER-UUID');`
