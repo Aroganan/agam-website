@@ -360,7 +360,6 @@ ${images.map((image, index) => `<button class="seo-product-thumbnail" type="butt
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=4" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
-    <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="stylesheet" href="../assets/css/styles.css?v=13" />
     <script type="application/ld+json">${schemaJson}</script>
     <script type="application/ld+json">${breadcrumbJson}</script>
@@ -435,7 +434,6 @@ export function buildCategoryPage(category, products, productSlugs, categorySlug
     <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
     <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=4" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
-    <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="stylesheet" href="../assets/css/styles.css?v=13" />
   </head>
   <body class="marketing-page">
