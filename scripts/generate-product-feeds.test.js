@@ -62,8 +62,7 @@ test('static product page contains crawlable product content and safe metadata',
   assert.match(page, /<title>&lt;Adapter&gt; \| AGAM 3D Solutions<\/title>/);
   assert.match(page, /<h1>&lt;Adapter&gt;<\/h1>/);
   assert.match(page, /"brand":\{"@type":"Brand","name":"AGAM"\}/);
-  assert.match(page, /type="image\/svg\+xml" href="\/favicon\.svg\?v=4"/);
-  assert.match(page, /sizes="48x48" href="\/favicon-48\.png\?v=4"/);
+  assert.match(page, /type="image\/png" sizes="48x48" href="\/favicon-48\.png\?v=5"/);
   assert.match(page, /Works with &lt;USB-C&gt; devices\./);
   assert.match(page, /https:\/\/schema\.org\/OutOfStock/);
   assert.match(page, /<link rel="canonical" href="https:\/\/agam3dsol\.com\.lk\/products\/adapter\.html"/);
