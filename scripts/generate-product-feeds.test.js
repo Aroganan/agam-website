@@ -68,6 +68,8 @@ test('static product page contains crawlable product content and safe metadata',
   assert.match(page, /https:\/\/schema\.org\/OutOfStock/);
   assert.match(page, /<link rel="canonical" href="https:\/\/agam3dsol\.com\.lk\/products\/adapter\.html"/);
   assert.match(page, /"priceCurrency":"LKR"/);
+  assert.match(page, /"hasMerchantReturnPolicy":\{"@type":"MerchantReturnPolicy","applicableCountry":"LK","returnPolicyCategory":"https:\/\/schema.org\/MerchantReturnNotPermitted"\}/);
+  assert.match(page, /"shippingDetails":\{"@type":"OfferShippingDetails","shippingDestination":\{"@type":"DefinedRegion","addressCountry":"LK"\},"shippingRate":\{"@type":"MonetaryAmount","value":"0.00","currency":"LKR"\}\}/);
   assert.match(page, /"@type":"BreadcrumbList"/);
   assert.doesNotMatch(page, /<script>alert/);
 });

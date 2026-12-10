@@ -20,6 +20,25 @@ const OUTPUT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '.
 const PRODUCT_PAGES_DIR = path.join(OUTPUT_DIR, 'products');
 const CATEGORY_PAGES_DIR = path.join(OUTPUT_DIR, 'categories');
 
+const MERCHANT_RETURN_POLICY = {
+  '@type': 'MerchantReturnPolicy',
+  applicableCountry: 'LK',
+  returnPolicyCategory: 'https://schema.org/MerchantReturnNotPermitted',
+};
+
+const SHIPPING_DETAILS = {
+  '@type': 'OfferShippingDetails',
+  shippingDestination: {
+    '@type': 'DefinedRegion',
+    addressCountry: 'LK',
+  },
+  shippingRate: {
+    '@type': 'MonetaryAmount',
+    value: '0.00',
+    currency: 'LKR',
+  },
+};
+
 function escapeXml(value) {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -295,6 +314,8 @@ ${images.map((image, index) => `<button class="seo-product-thumbnail" type="butt
       price,
       availability: `https://schema.org/${product.is_available ? 'InStock' : 'OutOfStock'}`,
       itemCondition: 'https://schema.org/NewCondition',
+      hasMerchantReturnPolicy: MERCHANT_RETURN_POLICY,
+      shippingDetails: SHIPPING_DETAILS,
     },
   };
   if (product.brand) schema.brand = { '@type': 'Brand', name: product.brand };
