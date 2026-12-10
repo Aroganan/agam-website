@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="AGAM 3D Solutions">
+  <rect width="64" height="64" rx="14" fill="#07111f"/>
+  <path d="M32 8 8 53h10l4.8-9h18.4l4.8 9h10L32 8Zm0 17.2 5.8 11H26.2L32 25.2Z" fill="#22b8ff"/>
+  <path d="m32 8 24 45H46L32 25.2 18 53H8L32 8Z" fill="none" stroke="#eef5ff" stroke-width="2.2" opacity=".85"/>
+  <path d="M25 46h14v7H25z" fill="#ff9f43"/>
+</svg>

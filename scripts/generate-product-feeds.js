@@ -357,7 +357,8 @@ ${images.map((image, index) => `<button class="seo-product-thumbnail" type="butt
     <meta property="og:image" content="${escapeHtml(images[0] || '')}" />
     <meta name="twitter:card" content="summary_large_image" />
     <title>${escapeHtml(product.name)} | AGAM 3D Solutions</title>
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=4" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
     <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="stylesheet" href="../assets/css/styles.css?v=13" />
@@ -431,7 +432,8 @@ export function buildCategoryPage(category, products, productSlugs, categorySlug
     <meta property="og:description" content="${escapeHtml(description)}" />
     <meta property="og:url" content="${escapeHtml(canonical)}" />
     <title>${escapeHtml(category)} Products | AGAM 3D Solutions</title>
-    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=4" />
+    <link rel="icon" type="image/png" sizes="48x48" href="/favicon-48.png?v=4" />
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
     <link rel="shortcut icon" href="/favicon.ico" />
     <link rel="stylesheet" href="../assets/css/styles.css?v=13" />
