@@ -5,6 +5,7 @@ const marketplaceApp = document.querySelector('#marketplaceApp');
 const loginForm = document.querySelector('#loginForm');
 const loginStatus = document.querySelector('#loginStatus');
 const signOutButton = document.querySelector('#signOutButton');
+const mobileNavToggle = document.querySelector('#mobileNavToggle');
 const money = (value) => new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(Number(value || 0));
 const setStatus = (element, message, error = false) => { element.textContent = message; element.classList.toggle('is-error', error); };
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
@@ -72,7 +73,14 @@ document.querySelectorAll('[data-view]').forEach((button) => button.addEventList
   document.querySelectorAll('[data-view]').forEach((item) => item.classList.toggle('is-active', item === button));
   document.querySelectorAll('[data-panel]').forEach((panel) => { panel.hidden = panel.dataset.panel !== view; });
   document.querySelector('#pageLabel').textContent = button.textContent.trim();
+  document.querySelector('#marketplaceApp')?.classList.remove('nav-open');
+  mobileNavToggle?.setAttribute('aria-expanded', 'false');
 }));
+
+mobileNavToggle?.addEventListener('click', () => {
+  const isOpen = document.querySelector('#marketplaceApp')?.classList.toggle('nav-open');
+  mobileNavToggle.setAttribute('aria-expanded', String(Boolean(isOpen)));
+});
 
 const requestedView = new URLSearchParams(window.location.search).get('view');
 const normalizedView = requestedView === 'manage=products' ? 'manage-products' : requestedView;
