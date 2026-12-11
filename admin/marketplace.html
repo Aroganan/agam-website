@@ -25,6 +25,20 @@
         </div>
       </section>
     </main>
+    <script>
+      document.addEventListener('DOMContentLoaded', () => {
+        const manageLink = document.querySelector('#marketplaceNav a[href="marketplace-products.html"]');
+        if (!manageLink) return;
+        manageLink.href = 'marketplace.html?view=manage-products';
+        manageLink.addEventListener('click', (event) => {
+          event.preventDefault();
+          history.replaceState({}, '', 'marketplace.html?view=manage-products');
+          document.querySelectorAll('[data-panel]').forEach((panel) => { panel.hidden = panel.dataset.panel !== 'manage-products'; });
+          document.querySelectorAll('[data-view]').forEach((item) => item.classList.toggle('is-active', item === manageLink));
+          document.querySelector('#pageLabel').textContent = 'Manage Products';
+        });
+      });
+    </script>
     <script type="module" src="../assets/js/marketplace-admin.js?v=1"></script>
   </body>
 </html>
