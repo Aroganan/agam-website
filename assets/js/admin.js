@@ -601,6 +601,10 @@ async function verifyAdmin(user) {
     loadEnquiries().catch((loadError) => showStatus(enquiryStatus, `Could not load enquiries: ${loadError.message}`, true)),
     loadSalesDashboard().catch((loadError) => showStatus(salesStatus, loadError.message, true)),
   ]);
+  const requestedPanel = new URLSearchParams(window.location.search).get('panel');
+  if (requestedPanel === 'products' || requestedPanel === 'sales') {
+    document.querySelector(`[data-admin-view="${requestedPanel}Panel"]`)?.click();
+  }
 }
 
 if (requireConfiguration()) {
