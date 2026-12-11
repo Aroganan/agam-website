@@ -21,7 +21,7 @@ jobs:
   publish:
     runs-on: ubuntu-latest
     environment:
-      name: github-pages
+      name: agam-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Check out site
