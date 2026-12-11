@@ -59,6 +59,14 @@ async function verifyAdmin(user) {
   await loadMarketplace();
 }
 
+document.querySelectorAll('a[href="marketplace-products.html"]').forEach((link) => { link.href = 'marketplace.html?view=manage-products'; });
+const productsNavLink = document.querySelector('#marketplaceNav a[href="marketplace.html?view=manage-products"]');
+if (productsNavLink) {
+  const productsButton = document.createElement('button');
+  productsButton.type = 'button'; productsButton.dataset.view = 'manage-products'; productsButton.innerHTML = productsNavLink.innerHTML;
+  productsNavLink.replaceWith(productsButton);
+}
+
 document.querySelectorAll('[data-view]').forEach((button) => button.addEventListener('click', () => {
   const view = button.dataset.view;
   document.querySelectorAll('[data-view]').forEach((item) => item.classList.toggle('is-active', item === button));
@@ -67,8 +75,9 @@ document.querySelectorAll('[data-view]').forEach((button) => button.addEventList
 }));
 
 const requestedView = new URLSearchParams(window.location.search).get('view');
-if (requestedView) {
-  const requestedButton = document.querySelector(`[data-view="${requestedView}"]`);
+const normalizedView = requestedView === 'manage=products' ? 'manage-products' : requestedView;
+if (normalizedView) {
+  const requestedButton = document.querySelector(`[data-view="${normalizedView}"]`);
   requestedButton?.click();
 }
 
