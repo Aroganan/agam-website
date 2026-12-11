@@ -107,8 +107,6 @@ document.querySelectorAll('[data-admin-view]').forEach((button) => {
     document.querySelectorAll('[data-admin-view]').forEach((viewButton) => {
       viewButton.setAttribute('aria-expanded', String(viewButton === button));
     });
-    document.querySelectorAll('.marketplace-nav button').forEach((navButton) => navButton.classList.remove('is-active'));
-    button.classList.add('is-active');
     activePanel.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 });
@@ -125,26 +123,6 @@ document.querySelectorAll('[data-admin-home]').forEach((button) => {
     adminOverview.scrollIntoView({ behavior: 'smooth', block: 'start' });
   });
 });
-
-document.querySelectorAll('[data-dashboard-home]').forEach((button) => {
-  button.addEventListener('click', () => {
-    adminPanels.forEach((panel) => { panel.hidden = true; });
-    adminOverview.hidden = false;
-    document.querySelectorAll('.marketplace-nav button').forEach((navButton) => navButton.classList.remove('is-active'));
-    button.classList.add('is-active');
-    adminOverview.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  });
-});
-
-document.querySelectorAll('[data-dashboard-coming-soon]').forEach((button) => {
-  button.addEventListener('click', () => {
-    document.querySelectorAll('.marketplace-nav button').forEach((navButton) => navButton.classList.remove('is-active'));
-    button.classList.add('is-active');
-    showStatus(loginStatus, `${button.textContent.trim()} workspace is ready for setup.`, false);
-  });
-});
-
-document.querySelector('#sidebarSignOut')?.addEventListener('click', () => signOutButton.click());
 
 function showStatus(element, message, isError = false) {
   element.textContent = message;
@@ -438,13 +416,6 @@ async function loadProducts() {
     card.append(image, details, actions);
     productList.append(card);
   });
-
-  const activeProducts = data.filter((item) => item.is_published && item.is_available);
-  const potentialValue = activeProducts.reduce((total, item) => total + Number(item.price_amount || 0), 0);
-  const potentialElement = document.querySelector('#dashboardPotentialSales');
-  const activeElement = document.querySelector('#dashboardActiveProducts');
-  if (potentialElement) potentialElement.textContent = formatProductPrice(potentialValue, activeProducts[0]?.currency_code || 'LKR');
-  if (activeElement) activeElement.textContent = `${activeProducts.length} active product${activeProducts.length === 1 ? '' : 's'}`;
 }
 
 async function loadEnquiries() {
@@ -560,19 +531,6 @@ async function loadSalesDashboard() {
   });
 
   renderSalesSummary(sales);
-  const today = new Date().toISOString().slice(0, 10);
-  const todaySales = sales.filter((item) => item.sold_at === today);
-  const todayRevenue = todaySales.reduce((total, item) => total + Number(item.sold_price) * Number(item.quantity_sold), 0);
-  const todayProfit = todaySales.reduce((total, item) => total + (Number(item.sold_price) - Number(item.buy_price)) * Number(item.quantity_sold), 0);
-  const currency = todaySales[0]?.currency_code || 'LKR';
-  const todayRevenueElement = document.querySelector('#dashboardTodayRevenue');
-  const todayProfitElement = document.querySelector('#dashboardTodayProfit');
-  const todaySalesElement = document.querySelector('#dashboardSalesToday');
-  if (todayRevenueElement) todayRevenueElement.textContent = formatProductPrice(todayRevenue, currency);
-  if (todayProfitElement) todayProfitElement.textContent = formatProductPrice(todayProfit, currency);
-  if (todaySalesElement) todaySalesElement.textContent = todaySales.reduce((total, item) => total + Number(item.quantity_sold), 0).toLocaleString();
-  const potentialGrossElement = document.querySelector('#dashboardPotentialGross');
-  if (potentialGrossElement) potentialGrossElement.textContent = formatSalesTotals(salesTotalsByCurrency(sales, 'sold_price'));
   salesList.replaceChildren();
   if (!sales.length) {
     salesList.textContent = 'No sales recorded yet.';

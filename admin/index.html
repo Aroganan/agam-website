@@ -35,49 +35,42 @@
       </section>
 
       <section id="dashboard" hidden>
-        <aside class="marketplace-sidebar" aria-label="Marketplace navigation">
-          <div class="sidebar-brand"><span class="sidebar-brand-mark">A</span><div><strong>AGAM Store</strong><small>SELLER WORKSPACE</small></div></div>
-          <div class="workspace-status"><span></span><span>Local workspace</span><b>ONLINE</b></div>
-          <nav class="marketplace-nav">
-            <p>WORKSPACE</p>
-            <button class="is-active" type="button" data-dashboard-home>▦ <span>Home Dashboard</span></button>
-            <button type="button" data-admin-view="productsPanel">▣ <span>Products</span></button>
-            <button type="button" data-admin-view="salesPanel">🛒 <span>Sales</span></button>
-            <button type="button" data-dashboard-coming-soon>◈ <span>Restock</span></button>
-            <button type="button" data-dashboard-coming-soon>◫ <span>Inventory</span></button>
-            <p>BUSINESS</p>
-            <button type="button" data-admin-view="enquiriesPanel">▤ <span>Orders</span></button>
-            <button type="button" data-dashboard-coming-soon>♙ <span>Customers</span></button>
-            <button type="button" data-dashboard-coming-soon>▱ <span>Suppliers</span></button>
-            <button type="button" data-dashboard-coming-soon>▤ <span>Expenses</span></button>
-            <p>INSIGHTS</p>
-            <button type="button" data-dashboard-coming-soon>▥ <span>Reports</span></button>
-            <p>SYSTEM</p>
-            <button type="button" data-dashboard-coming-soon>⚙ <span>Settings</span></button>
-          </nav>
-          <div class="sidebar-account"><span class="account-avatar">A</span><div><strong>Administrator</strong><small>Local account</small></div><button id="sidebarSignOut" type="button" aria-label="Sign out">↪</button></div>
-        </aside>
         <div id="adminOverview">
-          <div class="marketplace-topbar"><span>Workspace <b>›</b> <strong>Home Dashboard</strong></span><span>Dec 12, 2026　◐　◔　<span class="top-avatar">A</span></span></div>
-          <div class="admin-welcome marketplace-welcome">
-            <div><p class="eyebrow">Saturday, December 12</p><h1>Home Dashboard</h1><p>Here’s what’s happening with your store today.</p></div>
-            <button class="primary-btn" type="button" data-admin-view="productsPanel">＋ Add product</button>
+          <div class="admin-welcome">
+            <div><p class="eyebrow">Content and requests</p><h1>Manage AGAM 3D Solutions</h1></div>
+            <p>Choose an area to update. Published changes appear on the site when visitors next load the page.</p>
           </div>
-          <div class="dashboard-stat-grid">
-            <article class="dashboard-stat stat-profit"><span class="stat-icon">◉</span><small>Today's Profit</small><strong id="dashboardTodayProfit">Rs. 0.00</strong><em>Rs. 0.00 expenses today</em></article>
-            <article class="dashboard-stat stat-revenue"><span class="stat-icon">▥</span><small>Today's Revenue</small><strong id="dashboardTodayRevenue">Rs. 0.00</strong><em>0 completed sales</em></article>
-            <article class="dashboard-stat stat-inventory"><span class="stat-icon">◈</span><small>Inventory at Cost</small><strong id="dashboardInventoryCost">Rs. 0.00</strong><em id="dashboardInventoryUnits">0 units in stock</em></article>
-            <article class="dashboard-stat stat-potential"><span class="stat-icon">◇</span><small>Potential Sales Value</small><strong id="dashboardPotentialSales">Rs. 0.00</strong><em id="dashboardActiveProducts">0 active products</em></article>
-          </div>
-          <div class="dashboard-summary-strip"><span>▣ <b>SALES TODAY</b><strong id="dashboardSalesToday">0</strong></span><span>▱ <b>LOW STOCK</b><strong>0</strong></span><span class="danger-text">◈ <b>OUT OF STOCK</b><strong>0</strong></span><span>▤ <b>OPEN ORDERS</b><strong>0</strong></span><span>◉ <b>PROFIT THIS MONTH</b><strong>Rs. 0.00</strong></span><span>◇ <b>POTENTIAL GROSS</b><strong id="dashboardPotentialGross">Rs. 0.00</strong></span><span>▤ <b>TOTAL EXPENSES</b><strong>Rs. 0.00</strong></span></div>
-          <div class="dashboard-panels">
-            <article class="dashboard-chart-panel"><div class="dashboard-panel-heading"><div><h2>Revenue overview</h2><p>Your sales performance over time</p></div><select aria-label="Revenue period"><option>Last 7 days</option><option>Last 30 days</option></select></div><div class="empty-chart"><span>No sales data yet</span><div class="chart-grid-lines"></div></div></article>
-            <article class="dashboard-chart-panel"><div class="dashboard-panel-heading"><div><h2>Monthly revenue</h2><p>Revenue over the last six months</p></div></div><div class="monthly-chart"><div class="chart-axis"><span>3k</span><span>2k</span><span>1k</span><span>0</span></div><div class="chart-bar"><i></i><small>Dec</small></div></div></article>
-          </div>
-          <div class="dashboard-lower-grid"><article class="dashboard-list-panel"><div class="dashboard-panel-heading"><div><h2>Recent sales</h2><p>Your latest marketplace activity</p></div><button class="secondary-btn" type="button" data-admin-view="salesPanel">View all</button></div><div class="dashboard-empty"><span>🛒</span><strong>No recent sales</strong><p>Completed sales will appear here.</p></div></article><article class="dashboard-list-panel"><div class="dashboard-panel-heading"><div><h2>Inventory alerts</h2><p>Products that need attention</p></div><button class="secondary-btn" type="button" data-admin-view="inventoryPanel">View inventory</button></div><div class="dashboard-empty"><span>◈</span><strong>Everything looks good</strong><p>No low-stock products right now.</p></div></article></div>
-          <div class="admin-tool-grid legacy-tools">
-            <article class="admin-tool-card"><p class="eyebrow">01 / Website content</p><h2>Descriptions</h2><p>Change the text and descriptions used across the pages.</p><button class="primary-btn" type="button" data-admin-view="descriptionPanel">Change descriptions</button></article>
-            <article class="admin-tool-card"><p class="eyebrow">02 / Customer stories</p><h2>Photos</h2><p>Upload customer photos, pin featured work, or delete old images.</p><button class="primary-btn" type="button" data-admin-view="galleryPanel">Manage photos</button></article>
+          <div class="admin-tool-grid">
+            <article class="admin-tool-card">
+              <p class="eyebrow">01 / Website content</p>
+              <h2>Descriptions</h2>
+              <p>Change the text and descriptions used across the pages.</p>
+              <button class="primary-btn" type="button" data-admin-view="descriptionPanel" aria-controls="descriptionPanel" aria-expanded="false">Change descriptions</button>
+            </article>
+            <article class="admin-tool-card">
+              <p class="eyebrow">02 / Customer stories</p>
+              <h2>Photos</h2>
+              <p>Upload customer photos, pin featured work, or delete old images.</p>
+              <button class="primary-btn" type="button" data-admin-view="galleryPanel" aria-controls="galleryPanel" aria-expanded="false">Manage photos</button>
+            </article>
+            <article class="admin-tool-card">
+              <p class="eyebrow">03 / Incoming requests</p>
+              <h2>Orders &amp; enquiries</h2>
+              <p>Review 3D printing requests and update the status of earlier PCB enquiries.</p>
+              <button class="primary-btn" type="button" data-admin-view="enquiriesPanel" aria-controls="enquiriesPanel" aria-expanded="false">Manage orders</button>
+            </article>
+            <article class="admin-tool-card">
+              <p class="eyebrow">04 / Shop</p>
+              <h2>Marketplace</h2>
+              <p>Add products, update prices and photos, or change availability.</p>
+              <button class="primary-btn" type="button" data-admin-view="productsPanel" aria-controls="productsPanel" aria-expanded="false">Manage products</button>
+            </article>
+            <article class="admin-tool-card admin-tool-card-accent">
+              <p class="eyebrow">05 / Sales tracking</p>
+              <h2>Marketplace sales</h2>
+              <p>Record units sold, buying cost and selling price, then see revenue and profit at a glance.</p>
+              <button class="primary-btn" type="button" data-admin-view="salesPanel" aria-controls="salesPanel" aria-expanded="false">Open sales dashboard</button>
+            </article>
           </div>
         </div>
         <section id="descriptionPanel" class="panel admin-section admin-panel-view" hidden>
