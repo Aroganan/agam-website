@@ -44,3 +44,16 @@ html, body { overflow-x: hidden; }
   .marketplace-title-row h1 { font-size: 1.45rem; }
   .marketplace-card { border-radius: 10px; }
 }
+
+.mobile-nav-backdrop { display: none; }
+@media (max-width: 900px) {
+  #marketplaceApp { position: relative; }
+  #marketplaceApp .marketplace-sidebar { position: relative; z-index: 40; }
+  #marketplaceApp .mobile-nav-backdrop { position: fixed; inset: 0; z-index: 30; background: rgba(0, 0, 0, .58); backdrop-filter: blur(2px); }
+  #marketplaceApp.nav-open .mobile-nav-backdrop { display: block; animation: marketplace-backdrop-in .2s ease both; }
+  #marketplaceApp.nav-open .marketplace-sidebar nav { position: absolute; top: 58px; right: 14px; left: 14px; z-index: 45; display: grid; padding: 9px; border: 1px solid #35363c; border-radius: 12px; background: #191a1d; box-shadow: 0 18px 48px rgba(0, 0, 0, .55); animation: marketplace-drawer-in .24s ease both; }
+  #marketplaceApp.nav-open .marketplace-sidebar nav button, #marketplaceApp.nav-open .marketplace-sidebar nav a { min-height: 42px; }
+  #marketplaceApp.nav-open .mobile-nav-toggle { border-color: #ff5960; background: #292025; }
+}
+@keyframes marketplace-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes marketplace-drawer-in { from { opacity: 0; transform: translateY(-10px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
