@@ -57,3 +57,12 @@ html, body { overflow-x: hidden; }
 }
 @keyframes marketplace-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes marketplace-drawer-in { from { opacity: 0; transform: translateY(-10px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+
+/* Keep the mobile menu as a true viewport overlay instead of expanding the page. */
+@media (max-width: 900px) {
+  #marketplaceApp .marketplace-sidebar { position: static; z-index: auto; }
+  #marketplaceApp .mobile-nav-toggle { position: fixed; top: 78px; right: 14px; z-index: 52; }
+  #marketplaceApp .mobile-nav-backdrop { z-index: 50; }
+  #marketplaceApp.nav-open .marketplace-sidebar nav { position: fixed; top: 128px; right: 14px; left: 14px; z-index: 51; max-height: calc(100dvh - 150px); overflow-y: auto; }
+  #marketplaceApp.nav-open .mobile-nav-toggle { z-index: 52; }
+}

@@ -81,11 +81,17 @@ document.querySelectorAll('[data-view]').forEach((button) => button.addEventList
 function closeMobileNav() {
   document.querySelector('#marketplaceApp')?.classList.remove('nav-open');
   mobileNavToggle?.setAttribute('aria-expanded', 'false');
+  mobileNavToggle?.setAttribute('aria-label', 'Open menu');
+  const label = mobileNavToggle?.querySelector('b');
+  if (label) label.textContent = 'Menu';
 }
 
 mobileNavToggle?.addEventListener('click', () => {
   const isOpen = document.querySelector('#marketplaceApp')?.classList.toggle('nav-open');
   mobileNavToggle.setAttribute('aria-expanded', String(Boolean(isOpen)));
+  mobileNavToggle.setAttribute('aria-label', isOpen ? 'Close menu' : 'Open menu');
+  const label = mobileNavToggle.querySelector('b');
+  if (label) label.textContent = isOpen ? 'Close' : 'Menu';
 });
 mobileNavBackdrop?.addEventListener('click', closeMobileNav);
 
