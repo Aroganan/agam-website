@@ -57,6 +57,8 @@ html, body { overflow-x: hidden; }
 }
 @keyframes marketplace-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes marketplace-drawer-in { from { opacity: 0; transform: translateY(-10px) scale(.98); } to { opacity: 1; transform: translateY(0) scale(1); } }
+.marketplace-sidebar nav .signout-nav-button { margin-top: 8px; border-top: 1px solid #2a2b30; border-radius: 0 0 7px 7px; color: #ff8589; }
+.marketplace-sidebar nav .signout-nav-button:hover { background: rgba(255, 65, 75, .1); color: #fff; }
 
 /* Keep the mobile menu as a true viewport overlay instead of expanding the page. */
 @media (max-width: 900px) {
