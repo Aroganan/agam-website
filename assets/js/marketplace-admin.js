@@ -66,6 +66,12 @@ document.querySelectorAll('[data-view]').forEach((button) => button.addEventList
   document.querySelector('#pageLabel').textContent = button.textContent.trim();
 }));
 
+const requestedView = new URLSearchParams(window.location.search).get('view');
+if (requestedView) {
+  const requestedButton = document.querySelector(`[data-view="${requestedView}"]`);
+  requestedButton?.click();
+}
+
 if (!supabaseConfigured) setStatus(loginStatus, 'Configure Supabase before signing in.', true);
 else {
   loginForm.addEventListener('submit', async (event) => { event.preventDefault(); const values = new FormData(loginForm); setStatus(loginStatus, 'Signing in…'); const { data, error } = await supabase.auth.signInWithPassword({ email: values.get('email'), password: values.get('password') }); if (error) { setStatus(loginStatus, error.message, true); return; } try { await verifyAdmin(data.user); } catch (loadError) { setStatus(loginStatus, loadError.message, true); } });
