@@ -605,6 +605,14 @@ async function verifyAdmin(user) {
   if (requestedPanel === 'products' || requestedPanel === 'sales') {
     document.querySelector(`[data-admin-view="${requestedPanel}Panel"]`)?.click();
   }
+  if (requestedPanel === 'products' && new URLSearchParams(window.location.search).get('action') === 'add') {
+    productForm.reset();
+    editingProduct = null;
+    setProductDescription('');
+    saveProductButton.textContent = 'Add product';
+    cancelProductEditButton.hidden = true;
+    productForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 }
 
 if (requireConfiguration()) {
