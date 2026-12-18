@@ -141,13 +141,39 @@ function renderSales(sales) {
   const list = document.querySelector('#salesTable');
   document.querySelector('#salesCount').textContent = `${sales.length} RECORD${sales.length === 1 ? '' : 'S'}`;
   if (!sales.length) { list.innerHTML = '<div class="table-empty">No sales recorded yet.</div>'; return; }
-  list.innerHTML = `<div class="table-row table-head"><span>PRODUCT</span><span>DATE</span><span>REVENUE</span><span>PROFIT</span></div>${sales.slice(0, 20).map((sale) => { const revenue = Number(sale.sold_price) * Number(sale.quantity_sold); const profit = (Number(sale.sold_price) - Number(sale.buy_price)) * Number(sale.quantity_sold); return `<div class="table-row"><strong>${escapeHtml(sale.marketplace_products?.name || 'Deleted product')}</strong><span>${sale.sold_at || '—'}</span><span>${money(revenue)}</span><span class="profit-text">${money(profit)}</span></div>`; }).join('')}`;
+  list.innerHTML = `<div class="table-row table-head"><span>PRODUCT</span><span>DATE</span><span>REVENUE</span><span>PROFIT / ACTIONS</span></div>${sales.slice(0, 20).map((sale) => { const revenue = Number(sale.sold_price) * Number(sale.quantity_sold); const profit = (Number(sale.sold_price) - Number(sale.buy_price)) * Number(sale.quantity_sold); return `<div class="table-row"><strong>${escapeHtml(sale.marketplace_products?.name || 'Deleted product')}</strong><span>${sale.sold_at || '—'}</span><span>${money(revenue)}</span><span class="profit-text">${money(profit)} <button class="marketplace-action-button sale-edit-button" type="button" data-sale-id="${escapeHtml(sale.id)}">Edit</button> <button class="marketplace-action-button sale-delete-button" type="button" data-sale-id="${escapeHtml(sale.id)}">Remove</button></span></div>`; }).join('')}`;
+  list.querySelectorAll('.sale-edit-button').forEach((button) => button.addEventListener('click', () => {
+    const sale = sales.find((item) => item.id === button.dataset.saleId);
+    if (!sale) return;
+    let details = {};
+    try { details = JSON.parse(sale.notes || '{}'); } catch { details.note = sale.notes || ''; }
+    marketplaceSaleForm.dataset.saleId = sale.id;
+    marketplaceSaleForm.elements.product_id.value = sale.product_id;
+    marketplaceSaleForm.elements.customer.value = details.customer || '';
+    marketplaceSaleForm.elements.quantity_sold.value = sale.quantity_sold;
+    marketplaceSaleForm.elements.sold_price.value = sale.sold_price;
+    marketplaceSaleForm.elements.buy_price.value = sale.buy_price;
+    marketplaceSaleForm.elements.sold_at.value = sale.sold_at;
+    marketplaceSaleForm.elements.bill_note.value = details.note || '';
+    marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Update sale and download bill';
+    marketplaceSaleForm.hidden = false;
+    marketplaceSaleForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }));
+  list.querySelectorAll('.sale-delete-button').forEach((button) => button.addEventListener('click', async () => {
+    const sale = sales.find((item) => item.id === button.dataset.saleId);
+    if (!sale || !window.confirm('Remove this sales record? This cannot be undone.')) return;
+    button.disabled = true;
+    const { error } = await supabase.from('marketplace_sales').delete().eq('id', sale.id);
+    if (error) { button.disabled = false; setStatus(document.querySelector('#appStatus'), `Could not remove sale: ${error.message}`, true); return; }
+    setStatus(document.querySelector('#appStatus'), 'Sales record removed.');
+    await loadMarketplace();
+  }));
 }
 
 async function loadMarketplace() {
   const [{ data: products, error: productsError }, { data: sales, error: salesError }] = await Promise.all([
     supabase.from('marketplace_products').select('id, name, category, price_amount, currency_code, is_available, is_published').order('created_at', { ascending: false }),
-    supabase.from('marketplace_sales').select('id, product_id, quantity_sold, buy_price, sold_price, sold_at, marketplace_products(name)').order('sold_at', { ascending: false }).limit(200),
+    supabase.from('marketplace_sales').select('id, product_id, quantity_sold, buy_price, sold_price, currency_code, sold_at, notes, marketplace_products(name)').order('sold_at', { ascending: false }).limit(200),
   ]);
   if (productsError) throw productsError;
   if (salesError) throw salesError;
@@ -230,11 +256,14 @@ mobileNavBackdrop?.addEventListener('click', closeMobileNav);
 
 const salePanelButton = document.querySelector('#addSaleButton');
 salePanelButton?.addEventListener('click', () => {
+  marketplaceSaleForm.reset();
+  delete marketplaceSaleForm.dataset.saleId;
+  marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Save sale and download bill';
   marketplaceSaleForm.hidden = false;
   marketplaceSaleForm.elements.sold_at.value = new Date().toISOString().slice(0, 10);
   marketplaceSaleForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
-document.querySelector('#cancelSaleButton')?.addEventListener('click', () => { marketplaceSaleForm.hidden = true; marketplaceSaleForm.reset(); });
+document.querySelector('#cancelSaleButton')?.addEventListener('click', () => { marketplaceSaleForm.hidden = true; marketplaceSaleForm.reset(); delete marketplaceSaleForm.dataset.saleId; marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Save sale and download bill'; });
 document.querySelector('#saleProductSearch')?.addEventListener('input', (event) => {
   const query = event.currentTarget.value.trim().toLowerCase();
   const select = marketplaceSaleForm.elements.product_id;
@@ -261,11 +290,19 @@ marketplaceSaleForm?.addEventListener('submit', async (event) => {
   const button = marketplaceSaleForm.querySelector('[type="submit"]'); button.disabled = true;
   try {
     const notes = JSON.stringify({ customer: values.get('customer').trim(), note: values.get('bill_note').trim() });
-    const { data: savedSale, error } = await supabase.from('marketplace_sales').insert({ product_id: selected.value, quantity_sold: quantity, buy_price: buyPrice, sold_price: soldPrice, currency_code: selected.dataset.currency || 'LKR', sold_at: values.get('sold_at'), notes }).select('id').single();
+    const saleRecord = { product_id: selected.value, quantity_sold: quantity, buy_price: buyPrice, sold_price: soldPrice, currency_code: selected.dataset.currency || 'LKR', sold_at: values.get('sold_at'), notes };
+    const existingSaleId = marketplaceSaleForm.dataset.saleId;
+    const saveResult = existingSaleId
+      ? await supabase.from('marketplace_sales').update(saleRecord).eq('id', existingSaleId).select('id').single()
+      : await supabase.from('marketplace_sales').insert(saleRecord).select('id').single();
+    const { data: savedSale, error } = saveResult;
     if (error) throw error;
-    setStatus(status, 'Sale saved. Preparing bill PDF…');
+    setStatus(status, existingSaleId ? 'Sale updated. Preparing updated bill PDF…' : 'Sale saved. Preparing bill PDF…');
     const sale = { id: savedSale.id, product_id: selected.value, quantity_sold: quantity, sold_price: soldPrice, buy_price: buyPrice, currency_code: selected.dataset.currency || 'LKR', sold_at: values.get('sold_at'), notes, marketplace_products: { name: selected.dataset.name } };
     downloadSaleBill(sale);
+    marketplaceSaleForm.reset();
+    delete marketplaceSaleForm.dataset.saleId;
+    marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Save sale and download bill';
     await loadMarketplace();
   } catch (error) { setStatus(status, `Could not save sale: ${error.message}`, true); }
   finally { button.disabled = false; }
