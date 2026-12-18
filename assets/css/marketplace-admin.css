@@ -15,6 +15,13 @@
 @media (max-width: 900px) { .marketplace-products-layout { display: block; }.marketplace-products-layout .marketplace-sidebar nav { display: flex; } }
 
 html, body { overflow-x: hidden; }
+.marketplace-admin-page [hidden] { display: none !important; }
+.marketplace-form-card { min-height: 0; padding: 20px; }
+.marketplace-form-card .form-grid { max-width: 760px; }
+.marketplace-form-card .admin-publish { display: flex; align-items: center; }
+.marketplace-form-card .admin-publish input { width: auto; }
+#marketplaceSaleForm[hidden] { display: none !important; }
+#salesTable .table-row small { display: block; margin-top: 4px; color: #80828a; font-size: .62rem; }
 .mobile-nav-toggle { display: none; }
 @media (max-width: 900px) {
   .mobile-nav-toggle { position: absolute; top: 76px; right: 14px; z-index: 20; display: inline-flex; align-items: center; gap: 5px; min-height: 38px; padding: 8px 11px; border: 1px solid #36373c; border-radius: 9px; background: #1c1d20; color: #dfe0e3; font: inherit; font-size: .7rem; box-shadow: 0 8px 22px rgba(0, 0, 0, .22); cursor: pointer; }

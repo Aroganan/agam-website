@@ -7,6 +7,7 @@ const loginStatus = document.querySelector('#loginStatus');
 const signOutButton = document.querySelector('#signOutButton');
 const mobileNavToggle = document.querySelector('#mobileNavToggle');
 const mobileNavBackdrop = document.querySelector('#mobileNavBackdrop');
+const marketplaceSaleForm = document.querySelector('#marketplaceSaleForm');
 const money = (value) => new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(Number(value || 0));
 const setStatus = (element, message, error = false) => { element.textContent = message; element.classList.toggle('is-error', error); };
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
@@ -21,9 +22,8 @@ function openAddProductPanel() {
   const panel = document.createElement('section');
   panel.className = 'marketplace-view';
   panel.dataset.panel = 'add-product';
-  panel.innerHTML = `<div class="marketplace-title-row"><div><p class="eyebrow">Shop management</p><h1>Add Product</h1><p>Enter the required details to add a new marketplace product.</p></div><button class="marketplace-action-button" type="button" data-view="overview">← Back to dashboard</button></div><div class="marketplace-card" style="padding:20px"><form id="addProductForm" class="form-grid"><label><span>Product name *</span><input name="name" type="text" maxlength="120" required></label><label><span>Category</span><input name="category" type="text" maxlength="80"></label><label><span>Short description *</span><textarea name="short_description" rows="3" maxlength="240" required></textarea></label><div class="two-col"><label><span>Currency *</span><select name="currency_code" required><option value="LKR">LKR</option><option value="USD">USD</option></select></label><label><span>Price *</span><input name="price_amount" type="number" min="0.01" step="0.01" required></label></div><label><span>Product photo * (JPEG, PNG or WebP; max 5 MB)</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" required></label><label><span>Availability *</span><select name="is_available" required><option value="true">Available</option><option value="false">Out of stock</option></select></label><label class="admin-publish"><input name="is_published" type="checkbox" checked> Publish this product</label><button class="primary-btn" type="submit">Save product</button></form><p id="addProductStatus" class="marketplace-status" role="status" aria-live="polite"></p></div>`;
+  panel.innerHTML = `<div class="marketplace-title-row"><div><p class="eyebrow">Shop management</p><h1>Add Product</h1><p>Enter the required details to add a new marketplace product.</p></div></div><div class="marketplace-card marketplace-form-card"><form id="addProductForm" class="form-grid"><label><span>Product name *</span><input name="name" type="text" maxlength="120" required></label><label><span>Category</span><input name="category" type="text" maxlength="80"></label><label><span>Short description *</span><textarea name="short_description" rows="3" maxlength="240" required></textarea></label><div class="two-col"><label><span>Currency *</span><select name="currency_code" required><option value="LKR">LKR</option><option value="USD">USD</option></select></label><label><span>Price *</span><input name="price_amount" type="number" min="0.01" step="0.01" required></label></div><label><span>Product photo * (JPEG, PNG or WebP; max 5 MB)</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" required></label><label><span>Availability *</span><select name="is_available" required><option value="true">Available</option><option value="false">Out of stock</option></select></label><label class="admin-publish"><input name="is_published" type="checkbox" checked> Publish this product</label><button class="primary-btn" type="submit">Save product</button></form><p id="addProductStatus" class="marketplace-status" role="status" aria-live="polite"></p></div>`;
   document.querySelector('.marketplace-content').append(panel);
-  panel.querySelector('[data-view="overview"]').addEventListener('click', () => showMarketplaceView('overview'));
   panel.querySelector('form').addEventListener('submit', saveNewProduct);
   showMarketplaceView('add-product');
 }
@@ -100,7 +100,25 @@ function renderProducts(products) {
   const list = document.querySelector('#productTable');
   document.querySelector('#productCount').textContent = `${products.length} PRODUCT${products.length === 1 ? '' : 'S'}`;
   if (!products.length) { list.innerHTML = '<div class="table-empty">No marketplace products yet.</div>'; return; }
-  list.innerHTML = `<div class="table-row table-head"><span>PRODUCT</span><span>CATEGORY</span><span>PRICE</span><span>STATUS</span></div>${products.map((product) => `<div class="table-row"><strong>${escapeHtml(product.name)}</strong><span>${escapeHtml(product.category || 'Uncategorised')}</span><span>${money(product.price_amount)}</span><span class="status-pill ${product.is_available ? 'available' : 'unavailable'}">${product.is_available ? 'Available' : 'Unavailable'}</span></div>`).join('')}`;
+  list.innerHTML = `<div class="table-row table-head"><span>PRODUCT</span><span>CATEGORY</span><span>PRICE</span><span>STATUS / ACTION</span></div>${products.map((product) => `<div class="table-row"><strong>${escapeHtml(product.name)}</strong><span>${escapeHtml(product.category || 'Uncategorised')}</span><span>${money(product.price_amount)}</span><span><span class="status-pill ${product.is_available ? 'available' : 'unavailable'}">${product.is_available ? 'Available' : 'Unavailable'}</span> <button class="marketplace-action-button product-edit-button" type="button" data-product-id="${escapeHtml(product.id)}">Edit</button></span></div>`).join('')}`;
+  list.querySelectorAll('.product-edit-button').forEach((button) => button.addEventListener('click', () => {
+    const product = products.find((item) => item.id === button.dataset.productId);
+    if (!product) return;
+    const name = window.prompt('Product name', product.name);
+    if (name === null) return;
+    const category = window.prompt('Category', product.category || '');
+    if (category === null) return;
+    const price = Number(window.prompt(`Price (${product.currency_code})`, product.price_amount));
+    if (!name.trim() || !Number.isFinite(price) || price <= 0) {
+      setStatus(document.querySelector('#appStatus'), 'Product name and a price greater than zero are required.', true);
+      return;
+    }
+    supabase.from('marketplace_products').update({ name: name.trim(), category: category.trim(), price_amount: price, price_lkr: product.currency_code === 'LKR' ? price : null, updated_at: new Date().toISOString() }).eq('id', product.id).then(async ({ error }) => {
+      if (error) throw error;
+      setStatus(document.querySelector('#appStatus'), 'Product updated.');
+      await loadMarketplace();
+    }).catch((error) => setStatus(document.querySelector('#appStatus'), `Could not update product: ${error.message}`, true));
+  }));
 }
 
 function renderSales(sales) {
@@ -117,6 +135,20 @@ async function loadMarketplace() {
   ]);
   if (productsError) throw productsError;
   if (salesError) throw salesError;
+  const saleProductSelect = document.querySelector('#marketplaceSaleForm select[name="product_id"]');
+  if (saleProductSelect) {
+    const selectedId = saleProductSelect.value;
+    saleProductSelect.replaceChildren(new Option('Choose a product', ''));
+    products.forEach((product) => {
+      const option = new Option(`${product.name} · ${money(product.price_amount)}`, product.id);
+      option.dataset.currency = product.currency_code || 'LKR';
+      option.dataset.price = product.price_amount;
+      option.dataset.name = product.name;
+      saleProductSelect.append(option);
+    });
+    saleProductSelect.value = selectedId;
+  }
+  renderSales(sales);
   const activeProducts = products.filter((product) => product.is_published && product.is_available);
   const totalPotential = activeProducts.reduce((sum, product) => sum + Number(product.price_amount || 0), 0);
   const totalRevenue = sales.reduce((sum, sale) => sum + Number(sale.sold_price) * Number(sale.quantity_sold), 0);
@@ -179,6 +211,65 @@ mobileNavToggle?.addEventListener('click', () => {
   if (label) label.textContent = isOpen ? 'Close' : 'Menu';
 });
 mobileNavBackdrop?.addEventListener('click', closeMobileNav);
+
+const salePanelButton = document.querySelector('#addSaleButton');
+salePanelButton?.addEventListener('click', () => {
+  marketplaceSaleForm.hidden = false;
+  marketplaceSaleForm.elements.sold_at.value = new Date().toISOString().slice(0, 10);
+  marketplaceSaleForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+});
+document.querySelector('#cancelSaleButton')?.addEventListener('click', () => { marketplaceSaleForm.hidden = true; marketplaceSaleForm.reset(); });
+document.querySelector('#saleProductSearch')?.addEventListener('input', (event) => {
+  const query = event.currentTarget.value.trim().toLowerCase();
+  const select = marketplaceSaleForm.elements.product_id;
+  [...select.options].forEach((option, index) => { if (index) option.hidden = query && !option.text.toLowerCase().includes(query); });
+});
+marketplaceSaleForm?.elements.product_id.addEventListener('change', (event) => {
+  const option = event.currentTarget.selectedOptions[0];
+  if (option?.value) {
+    marketplaceSaleForm.elements.sold_price.value = option.dataset.price || '';
+    marketplaceSaleForm.elements.buy_price.focus();
+  }
+});
+marketplaceSaleForm?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const values = new FormData(marketplaceSaleForm);
+  const status = document.querySelector('#saleFormStatus');
+  const selected = marketplaceSaleForm.elements.product_id.selectedOptions[0];
+  const quantity = Number(values.get('quantity_sold'));
+  const soldPrice = Number(values.get('sold_price'));
+  const buyPrice = Number(values.get('buy_price'));
+  if (!selected?.value || !Number.isInteger(quantity) || quantity < 1 || !Number.isFinite(soldPrice) || soldPrice <= 0 || !Number.isFinite(buyPrice) || buyPrice < 0) {
+    setStatus(status, 'Choose a product and enter valid quantity and prices.', true); return;
+  }
+  const button = marketplaceSaleForm.querySelector('[type="submit"]'); button.disabled = true;
+  try {
+    const notes = JSON.stringify({ customer: values.get('customer').trim(), note: values.get('bill_note').trim() });
+    const { data: savedSale, error } = await supabase.from('marketplace_sales').insert({ product_id: selected.value, quantity_sold: quantity, buy_price: buyPrice, sold_price: soldPrice, currency_code: selected.dataset.currency || 'LKR', sold_at: values.get('sold_at'), notes }).select('id').single();
+    if (error) throw error;
+    setStatus(status, 'Sale saved. Preparing bill PDF…');
+    const sale = { id: savedSale.id, product_id: selected.value, quantity_sold: quantity, sold_price: soldPrice, buy_price: buyPrice, currency_code: selected.dataset.currency || 'LKR', sold_at: values.get('sold_at'), notes, marketplace_products: { name: selected.dataset.name } };
+    downloadSaleBill(sale);
+    await loadMarketplace();
+  } catch (error) { setStatus(status, `Could not save sale: ${error.message}`, true); }
+  finally { button.disabled = false; }
+});
+
+function downloadSaleBill(sale) {
+  let details = {};
+  try { details = JSON.parse(sale.notes || '{}'); } catch { details.note = sale.notes || ''; }
+  const currency = sale.currency_code || 'LKR';
+  const lines = ['AGAM 3D SOLUTIONS', 'SALES BILL', `Bill number: ${sale.id}`, `Date: ${sale.sold_at}`, `Customer: ${details.customer || 'Walk-in customer'}`, `Product: ${sale.marketplace_products?.name || 'Product'}`, `Quantity: ${sale.quantity_sold}`, `Unit price: ${currency} ${Number(sale.sold_price).toFixed(2)}`, `Total: ${currency} ${(Number(sale.quantity_sold) * Number(sale.sold_price)).toFixed(2)}`, `Note: ${details.note || ''}`];
+  const safe = (value) => String(value).normalize('NFKD').replace(/[^\x20-\x7E]/g, '').replace(/[()\\]/g, '\\$&');
+  const stream = `BT /F1 12 Tf 50 790 Td 20 TL ${lines.map((line, index) => `${index ? 'T* ' : ''}(${safe(line)}) Tj`).join(' ')} ET`;
+  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
+  let pdf = '%PDF-1.4\n'; const offsets = [0];
+  objects.forEach((object, index) => { offsets.push(pdf.length); pdf += `${index + 1} 0 obj\n${object}\nendobj\n`; });
+  const xref = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.slice(1).map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
+  const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
+  const link = document.createElement('a'); link.href = url; link.download = `bill-${sale.id}.pdf`; link.click(); URL.revokeObjectURL(url);
+}
 
 const requestedView = new URLSearchParams(window.location.search).get('view');
 const normalizedView = requestedView === 'manage=products' ? 'manage-products' : requestedView;
