@@ -18,6 +18,9 @@ html, body { overflow-x: hidden; }
 .marketplace-admin-page [hidden] { display: none !important; }
 .inventory-low { color: #ff737b; font-weight: 700; }
 #inventorySearch { width: min(320px, 100%); }
+.marketplace-table .table-row > * { min-width: 0; overflow-wrap: anywhere; }
+.marketplace-table .table-row > strong { display: block; line-height: 1.35; }
+.marketplace-table .table-row > strong small { display: block; margin-top: 5px; color: #898b92; font-size: .62rem; font-weight: 500; letter-spacing: .04em; overflow-wrap: anywhere; }
 .marketplace-form-card { min-height: 0; padding: 20px; }
 .marketplace-form-card .form-grid { max-width: 760px; }
 .marketplace-form-card .admin-publish { display: flex; align-items: center; }

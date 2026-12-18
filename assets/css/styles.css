@@ -3921,6 +3921,36 @@ h1, h2, h3, h4 {
   text-transform: uppercase;
 }
 
+.marketplace-product-category a {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 76, 87, 0.3);
+  border-radius: 999px;
+  background: rgba(255, 76, 87, 0.08);
+  color: var(--text);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-decoration: none;
+  transition: border-color 0.2s ease, background 0.2s ease, transform 0.2s ease;
+}
+
+.marketplace-product-category a::after {
+  content: "›";
+  color: #ff5963;
+  font-size: 1.2rem;
+  line-height: 0.7;
+}
+
+.marketplace-product-category a:hover,
+.marketplace-product-category a:focus-visible {
+  border-color: #ff5963;
+  background: rgba(255, 76, 87, 0.16);
+  transform: translateY(-1px);
+}
+
 .marketplace-product-details h3 {
   line-height: 1.35;
 }
