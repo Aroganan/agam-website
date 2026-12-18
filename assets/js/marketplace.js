@@ -339,8 +339,8 @@ function openProductDetails(product) {
   }
 
   const availability = document.createElement('p');
-  availability.className = `marketplace-product-availability${product.is_available ? '' : ' is-unavailable'}`;
-  availability.textContent = product.is_available ? 'Available to order' : 'Currently unavailable';
+  availability.className = `marketplace-product-availability${product.is_available ? Number(product.stock_quantity) === 1 ? ' is-low-stock' : '' : ' is-unavailable'}`;
+  availability.textContent = !product.is_available ? 'Currently unavailable' : Number(product.stock_quantity) === 1 ? 'Only 1 in stock — order soon' : 'Available to order';
   content.append(priceBlock, availability, makeOrderLink(product));
   productDialogContent.append(gallery, content);
   const keywords = renderKeywords(product);
@@ -413,8 +413,8 @@ function renderProduct(product) {
   }
 
   const availability = document.createElement('p');
-  availability.className = `marketplace-product-availability${product.is_available ? '' : ' is-unavailable'}`;
-  availability.textContent = product.is_available ? 'Available to order' : 'Currently unavailable';
+  availability.className = `marketplace-product-availability${product.is_available ? Number(product.stock_quantity) === 1 ? ' is-low-stock' : '' : ' is-unavailable'}`;
+  availability.textContent = !product.is_available ? 'Currently unavailable' : Number(product.stock_quantity) === 1 ? 'Only 1 in stock — order soon' : 'Available to order';
   const viewDetails = document.createElement('span');
   viewDetails.className = 'marketplace-view-details';
   viewDetails.textContent = 'View details →';
@@ -467,11 +467,11 @@ async function loadProducts() {
 
   let result = await supabase
     .from('marketplace_products')
-    .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, image_paths, is_available, created_at')
+    .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, image_paths, is_available, stock_quantity, created_at')
     .eq('is_published', true)
     .order('created_at', { ascending: false });
 
-  if (result.error?.code === '42703' && /image_paths/i.test(result.error.message)) {
+  if (result.error?.code === '42703' && /image_paths|stock_quantity/i.test(result.error.message)) {
     result = await supabase
       .from('marketplace_products')
       .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, is_available, created_at')

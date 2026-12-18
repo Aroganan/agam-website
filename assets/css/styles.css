@@ -1590,6 +1590,11 @@ h1, h2, h3, h4 {
   color: var(--warning);
 }
 
+.marketplace-product-availability.is-low-stock {
+  color: var(--warning);
+  font-weight: 700;
+}
+
 .marketplace-product-details .primary-btn {
   margin-top: auto;
 }

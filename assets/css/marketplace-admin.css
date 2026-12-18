@@ -16,6 +16,8 @@
 
 html, body { overflow-x: hidden; }
 .marketplace-admin-page [hidden] { display: none !important; }
+.inventory-low { color: #ff737b; font-weight: 700; }
+#inventorySearch { width: min(320px, 100%); }
 .marketplace-form-card { min-height: 0; padding: 20px; }
 .marketplace-form-card .form-grid { max-width: 760px; }
 .marketplace-form-card .admin-publish { display: flex; align-items: center; }

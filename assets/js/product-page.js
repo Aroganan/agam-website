@@ -26,8 +26,8 @@ function imagePathsFor(product) {
   return [...new Set([product.image_path, ...paths].filter(Boolean))].slice(0, 5);
 }
 
-async function queryProducts(supabase, includeGallery) {
-  const fields = 'id,name,brand,category,short_description,description,keywords,price_amount,currency_code,image_path,is_available,rating,rating_count,created_at';
+async function queryProducts(supabase, includeGallery, includeStock = true) {
+  const fields = `id,name,brand,category,short_description,description,keywords,price_amount,currency_code,image_path,is_available,${includeStock ? 'stock_quantity,' : ''}rating,rating_count,created_at`;
   const selectedFields = includeGallery ? `${fields},image_paths` : fields;
   const products = [];
 
@@ -49,6 +49,9 @@ async function loadPublishedProducts(supabase) {
   let result = await queryProducts(supabase, true);
   if (result.error?.code === '42703' && /image_paths/i.test(result.error.message)) {
     result = await queryProducts(supabase, false);
+  }
+  if (result.error?.code === '42703' && /stock_quantity/i.test(result.error.message)) {
+    result = await queryProducts(supabase, false, false);
   }
   if (result.error) throw new Error(result.error.message);
   return result.data;
@@ -221,8 +224,9 @@ async function loadDynamicProductPage(root) {
   fullDescription.hidden = !product.description;
 
   const availability = content.querySelector('[data-product-availability]');
-  availability.textContent = product.is_available ? 'Available to order' : 'Currently unavailable';
+  availability.textContent = !product.is_available ? 'Currently unavailable' : Number(product.stock_quantity) === 1 ? 'Only 1 in stock — order soon' : 'Available to order';
   availability.classList.toggle('is-unavailable', !product.is_available);
+  availability.classList.toggle('is-low-stock', product.is_available && Number(product.stock_quantity) === 1);
   const orderLink = content.querySelector('[data-product-order]');
   orderLink.textContent = product.is_available ? 'Order on WhatsApp' : 'Ask about availability';
   orderLink.href = `https://wa.me/94716889450?text=${encodeURIComponent(`Hello, I would like to order "${product.name}" (${currency} ${Number(product.price_amount).toFixed(2)}). Please share the next steps.`)}`;
