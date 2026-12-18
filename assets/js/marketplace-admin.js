@@ -11,6 +11,91 @@ const money = (value) => new Intl.NumberFormat('en-LK', { style: 'currency', cur
 const setStatus = (element, message, error = false) => { element.textContent = message; element.classList.toggle('is-error', error); };
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 
+function openAddProductPanel() {
+  const existingPanel = document.querySelector('[data-panel="add-product"]');
+  if (existingPanel) {
+    document.querySelector('[data-view="add-product"]')?.click();
+    return;
+  }
+
+  const panel = document.createElement('section');
+  panel.className = 'marketplace-view';
+  panel.dataset.panel = 'add-product';
+  panel.innerHTML = `<div class="marketplace-title-row"><div><p class="eyebrow">Shop management</p><h1>Add Product</h1><p>Enter the required details to add a new marketplace product.</p></div><button class="marketplace-action-button" type="button" data-view="overview">← Back to dashboard</button></div><div class="marketplace-card" style="padding:20px"><form id="addProductForm" class="form-grid"><label><span>Product name *</span><input name="name" type="text" maxlength="120" required></label><label><span>Category</span><input name="category" type="text" maxlength="80"></label><label><span>Short description *</span><textarea name="short_description" rows="3" maxlength="240" required></textarea></label><div class="two-col"><label><span>Currency *</span><select name="currency_code" required><option value="LKR">LKR</option><option value="USD">USD</option></select></label><label><span>Price *</span><input name="price_amount" type="number" min="0.01" step="0.01" required></label></div><label><span>Product photo * (JPEG, PNG or WebP; max 5 MB)</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp" required></label><label><span>Availability *</span><select name="is_available" required><option value="true">Available</option><option value="false">Out of stock</option></select></label><label class="admin-publish"><input name="is_published" type="checkbox" checked> Publish this product</label><button class="primary-btn" type="submit">Save product</button></form><p id="addProductStatus" class="marketplace-status" role="status" aria-live="polite"></p></div>`;
+  document.querySelector('.marketplace-content').append(panel);
+  panel.querySelector('[data-view="overview"]').addEventListener('click', () => showMarketplaceView('overview'));
+  panel.querySelector('form').addEventListener('submit', saveNewProduct);
+  showMarketplaceView('add-product');
+}
+
+function showMarketplaceView(view) {
+  document.querySelectorAll('[data-panel]').forEach((panel) => { panel.hidden = panel.dataset.panel !== view; });
+  document.querySelectorAll('[data-view]').forEach((item) => item.classList.toggle('is-active', item.dataset.view === view));
+  const label = document.querySelector('#pageLabel');
+  if (label) label.textContent = view === 'add-product' ? 'Add Product' : 'Home Dashboard';
+}
+
+async function saveNewProduct(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const status = document.querySelector('#addProductStatus');
+  const values = new FormData(form);
+  const image = values.get('image');
+  const price = Number(values.get('price_amount'));
+  if (!image || image.size === 0 || !['image/jpeg', 'image/png', 'image/webp'].includes(image.type) || image.size > 5 * 1024 * 1024) {
+    setStatus(status, 'Choose a JPEG, PNG or WebP photo smaller than 5 MB.', true);
+    return;
+  }
+  if (!Number.isFinite(price) || price <= 0) {
+    setStatus(status, 'Enter a price greater than zero.', true);
+    return;
+  }
+  const submit = form.querySelector('button[type="submit"]');
+  submit.disabled = true;
+  let imagePath;
+  try {
+    imagePath = `marketplace/${crypto.randomUUID()}-${image.name.replace(/[^a-zA-Z0-9._-]/g, '-')}`;
+    const { error: uploadError } = await supabase.storage.from('site-media').upload(imagePath, image, { contentType: image.type, upsert: false });
+    if (uploadError) throw new Error(`Could not upload product photo: ${uploadError.message}`);
+    const currency = values.get('currency_code');
+    const { error } = await supabase.from('marketplace_products').insert({
+      name: values.get('name').trim(),
+      brand: '',
+      category: values.get('category').trim(),
+      short_description: values.get('short_description').trim(),
+      description: '',
+      keywords: [],
+      currency_code: currency,
+      price_amount: price,
+      price_lkr: currency === 'LKR' ? price : null,
+      discount_type: 'percentage',
+      discount_value: 0,
+      rating_count: 0,
+      image_path: imagePath,
+      image_paths: [imagePath],
+      is_available: values.get('is_available') === 'true',
+      is_published: values.has('is_published'),
+      updated_at: new Date().toISOString(),
+    });
+    if (error) throw new Error(`Could not save product: ${error.message}`);
+    form.reset();
+    form.elements.currency_code.value = 'LKR';
+    form.elements.is_published.checked = true;
+    setStatus(status, 'Product added to the marketplace.');
+    await loadMarketplace();
+  } catch (error) {
+    if (imagePath) await supabase.storage.from('site-media').remove([imagePath]);
+    setStatus(status, error.message, true);
+  } finally {
+    submit.disabled = false;
+  }
+}
+
+document.querySelector('a.marketplace-action-button[href^="index.html?panel=products"]')?.addEventListener('click', (event) => {
+  event.preventDefault();
+  openAddProductPanel();
+});
+
 function renderProducts(products) {
   const list = document.querySelector('#productTable');
   document.querySelector('#productCount').textContent = `${products.length} PRODUCT${products.length === 1 ? '' : 'S'}`;
