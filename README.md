@@ -1,4 +1,4 @@
-# AGAM 3D Printing Website
+# AGAM 3D Printing Website.
 
 This is my company website (`agam-website`).
 
