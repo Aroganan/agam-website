@@ -1,5 +1,6 @@
 import { supabase, supabaseConfigured } from './supabase-client.js';
 import { sanitizeRichHtml } from './rich-text.js';
+import { adjustStock, fetchAllSales, readStock, shopToday } from './marketplace-stock.js';
 
 const loginPanel = document.querySelector('#loginPanel');
 const dashboard = document.querySelector('#dashboard');
@@ -516,7 +517,7 @@ function renderSalesSummary(sales) {
 async function loadSalesDashboard() {
   const [{ data: products, error: productsError }, { data: sales, error: salesError }] = await Promise.all([
     supabase.from('marketplace_products').select('id, name, price_amount, currency_code').order('name', { ascending: true }),
-    supabase.from('marketplace_sales').select('id, product_id, quantity_sold, buy_price, sold_price, currency_code, sold_at, notes, created_at, marketplace_products(name)').order('sold_at', { ascending: false }).order('created_at', { ascending: false }).limit(200),
+    fetchAllSales(supabase),
   ]);
   if (productsError) throw new Error(salesErrorMessage(productsError));
   if (salesError) throw new Error(salesErrorMessage(salesError));
@@ -537,7 +538,8 @@ async function loadSalesDashboard() {
     return;
   }
 
-  sales.forEach((item) => {
+  // Totals above cover every sale; the list shows the newest 200.
+  sales.slice(0, 200).forEach((item) => {
     const relatedProduct = Array.isArray(item.marketplace_products) ? item.marketplace_products[0] : item.marketplace_products;
     const currency = item.currency_code || 'LKR';
     const revenue = Number(item.sold_price) * Number(item.quantity_sold);
@@ -570,7 +572,12 @@ async function loadSalesDashboard() {
         deleteButton.disabled = false;
         return;
       }
-      showStatus(salesStatus, 'Sale record deleted.');
+      try {
+        await adjustStock(supabase, item.product_id, Number(item.quantity_sold));
+        showStatus(salesStatus, 'Sale record deleted.');
+      } catch (stockError) {
+        showStatus(salesStatus, `Sale was deleted, but ${stockError.message}`, true);
+      }
       await loadSalesDashboard();
     });
     card.append(details, deleteButton);
@@ -915,7 +922,7 @@ if (requireConfiguration()) {
     }
   });
 
-  salesForm.elements.sold_at.value = new Date().toISOString().slice(0, 10);
+  salesForm.elements.sold_at.value = shopToday();
   salesForm.elements.product_id.addEventListener('change', (event) => {
     const option = event.target.selectedOptions[0];
     if (!option?.value) return;
@@ -938,6 +945,8 @@ if (requireConfiguration()) {
     }
     saveSaleButton.disabled = true;
     try {
+      const stock = await readStock(supabase, productOption.value);
+      if (quantity > stock) throw new Error(`only ${stock} in stock. Update the quantity in the marketplace Inventory page first.`);
       const { error } = await supabase.from('marketplace_sales').insert({
         product_id: productOption.value,
         quantity_sold: quantity,
@@ -948,9 +957,12 @@ if (requireConfiguration()) {
         notes: values.get('notes').trim(),
       });
       if (error) throw error;
+      let stockProblem = '';
+      try { await adjustStock(supabase, productOption.value, -quantity); }
+      catch (stockError) { stockProblem = stockError.message; }
       salesForm.reset();
-      salesForm.elements.sold_at.value = new Date().toISOString().slice(0, 10);
-      showStatus(salesStatus, 'Sale recorded.');
+      salesForm.elements.sold_at.value = shopToday();
+      showStatus(salesStatus, stockProblem ? `Sale was recorded, but ${stockProblem}` : 'Sale recorded.', Boolean(stockProblem));
       await loadSalesDashboard();
     } catch (error) {
       showStatus(salesStatus, `Could not record sale: ${error.message}`, true);

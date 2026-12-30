@@ -146,19 +146,22 @@ enabled.
 5. Run `backend/marketplace-sales-migration.sql` to create the admin-only sales
    ledger used by the Marketplace sales dashboard. Run it after the marketplace
    migration when upgrading an existing deployment.
-6. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
+6. Run `backend/inventory-migration.sql` to add inventory codes, shelf locations
+   and stock quantities. Both admin sales pages need it. Stock starts at 0, so
+   set the real quantities on the marketplace dashboard's Inventory page.
+7. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
    submissions while preserving existing enquiries. This is safe to run on
    deployments using the previous policy.
-7. Run `backend/remove-city-location-copy.sql` to update previously published
+8. Run `backend/remove-city-location-copy.sql` to update previously published
    service-location text to the island-wide delivery wording.
-8. In Supabase Auth, disable public sign-ups and create/invite an account for
+9. In Supabase Auth, disable public sign-ups and create/invite an account for
    the site administrator. Copy that user's UUID into `public.admin_users`
    using the SQL editor:
    `insert into public.admin_users (user_id) values ('YOUR-AUTH-USER-UUID');`
-7. Copy the project URL and the **publishable/anon key** into
+10. Copy the project URL and the **publishable/anon key** into
    `assets/js/supabase-config.js`. This file is public; never put a
    service-role/secret key in the website.
-8. Open `/admin/` on the deployed site and sign in. Use the content keys
+11. Open `/admin/` on the deployed site and sign in. Use the content keys
    marked with `data-content` or `data-content-image` in the HTML when adding
    or editing displayed content. Gallery and product image uploads are limited
    to JPEG, PNG or WebP files up to 5 MB each. Marketplace product photos are

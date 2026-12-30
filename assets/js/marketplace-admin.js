@@ -1,4 +1,5 @@
 import { supabase, supabaseConfigured } from './supabase-client.js';
+import { adjustStock, fetchAllSales, inventoryAtCost, shopToday, sumByCurrency } from './marketplace-stock.js';
 
 const loginPanel = document.querySelector('#loginPanel');
 const marketplaceApp = document.querySelector('#marketplaceApp');
@@ -8,7 +9,10 @@ const signOutButton = document.querySelector('#signOutButton');
 const mobileNavToggle = document.querySelector('#mobileNavToggle');
 const mobileNavBackdrop = document.querySelector('#mobileNavBackdrop');
 const marketplaceSaleForm = document.querySelector('#marketplaceSaleForm');
-const money = (value) => new Intl.NumberFormat('en-LK', { style: 'currency', currency: 'LKR', maximumFractionDigits: 2 }).format(Number(value || 0));
+const money = (value, currency = 'LKR') => new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'en-LK', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value || 0));
+const moneyTotals = (totals) => Object.entries(totals).map(([currency, amount]) => money(amount, currency)).join(' + ') || money(0);
+const saleRevenue = (sale) => Number(sale.sold_price) * Number(sale.quantity_sold);
+const saleProfit = (sale) => (Number(sale.sold_price) - Number(sale.buy_price)) * Number(sale.quantity_sold);
 const setStatus = (element, message, error = false) => { element.textContent = message; element.classList.toggle('is-error', error); };
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[character]));
 
@@ -140,7 +144,7 @@ function renderProducts(products) {
   const list = document.querySelector('#productTable');
   document.querySelector('#productCount').textContent = `${products.length} PRODUCT${products.length === 1 ? '' : 'S'}`;
   if (!products.length) { list.innerHTML = '<div class="table-empty">No marketplace products yet.</div>'; return; }
-  list.innerHTML = `<div class="table-row table-head"><span>PRODUCT / CODE</span><span>CATEGORY</span><span>PRICE</span><span>STATUS / ACTION</span></div>${products.map((product) => `<div class="table-row"><strong>${escapeHtml(product.name)}<small>${escapeHtml(product.inventory_code || '')}</small></strong><span>${escapeHtml(product.category || 'Uncategorised')}</span><span>${money(product.price_amount)}</span><span><span class="status-pill ${product.is_available ? 'available' : 'unavailable'}">${product.is_available ? 'Available' : 'Unavailable'}</span> <button class="marketplace-action-button product-edit-button" type="button" data-product-id="${escapeHtml(product.id)}">Edit</button></span></div>`).join('')}`;
+  list.innerHTML = `<div class="table-row table-head"><span>PRODUCT / CODE</span><span>CATEGORY</span><span>PRICE</span><span>STATUS / ACTION</span></div>${products.map((product) => `<div class="table-row"><strong>${escapeHtml(product.name)}<small>${escapeHtml(product.inventory_code || '')}</small></strong><span>${escapeHtml(product.category || 'Uncategorised')}</span><span>${money(product.price_amount, product.currency_code || 'LKR')}</span><span><span class="status-pill ${product.is_available ? 'available' : 'unavailable'}">${product.is_available ? 'Available' : 'Unavailable'}</span> <button class="marketplace-action-button product-edit-button" type="button" data-product-id="${escapeHtml(product.id)}">Edit</button></span></div>`).join('')}`;
   list.querySelectorAll('.product-edit-button').forEach((button) => button.addEventListener('click', () => {
     const product = products.find((item) => item.id === button.dataset.productId);
     if (product) openAddProductPanel(product);
@@ -176,15 +180,13 @@ function renderSales(sales) {
   const list = document.querySelector('#salesTable');
   document.querySelector('#salesCount').textContent = `${sales.length} RECORD${sales.length === 1 ? '' : 'S'}`;
   if (!sales.length) { list.innerHTML = '<div class="table-empty">No sales recorded yet.</div>'; return; }
-  list.innerHTML = `<div class="table-row table-head"><span>PRODUCT</span><span>DATE</span><span>REVENUE</span><span>PROFIT / ACTIONS</span></div>${sales.slice(0, 20).map((sale) => { const revenue = Number(sale.sold_price) * Number(sale.quantity_sold); const profit = (Number(sale.sold_price) - Number(sale.buy_price)) * Number(sale.quantity_sold); return `<div class="table-row"><strong>${escapeHtml(sale.marketplace_products?.name || 'Deleted product')}</strong><span>${sale.sold_at || '—'}</span><span>${money(revenue)}</span><span class="profit-text">${money(profit)} <button class="marketplace-action-button sale-edit-button" type="button" data-sale-id="${escapeHtml(sale.id)}">Edit</button> <button class="marketplace-action-button sale-delete-button" type="button" data-sale-id="${escapeHtml(sale.id)}">Remove</button></span></div>`; }).join('')}`;
+  list.innerHTML = `<div class="table-row table-head"><span>PRODUCT</span><span>DATE</span><span>REVENUE</span><span>PROFIT / ACTIONS</span></div>${sales.slice(0, 20).map((sale) => { const currency = sale.currency_code || 'LKR'; return `<div class="table-row"><strong>${escapeHtml(sale.marketplace_products?.name || 'Deleted product')}</strong><span>${sale.sold_at || '—'}</span><span>${money(saleRevenue(sale), currency)}</span><span class="profit-text">${money(saleProfit(sale), currency)} <button class="marketplace-action-button sale-edit-button" type="button" data-sale-id="${escapeHtml(sale.id)}">Edit</button> <button class="marketplace-action-button sale-delete-button" type="button" data-sale-id="${escapeHtml(sale.id)}">Remove</button></span></div>`; }).join('')}`;
   list.querySelectorAll('.sale-edit-button').forEach((button) => button.addEventListener('click', () => {
     const sale = sales.find((item) => item.id === button.dataset.saleId);
     if (!sale) return;
     let details = {};
     try { details = JSON.parse(sale.notes || '{}'); } catch { details.note = sale.notes || ''; }
     marketplaceSaleForm.dataset.saleId = sale.id;
-    marketplaceSaleForm.dataset.originalQuantity = String(sale.quantity_sold);
-    marketplaceSaleForm.dataset.originalProduct = sale.product_id;
     marketplaceSaleForm.dataset.originalQuantity = String(sale.quantity_sold);
     marketplaceSaleForm.dataset.originalProduct = sale.product_id;
     marketplaceSaleForm.elements.product_id.value = sale.product_id;
@@ -204,11 +206,12 @@ function renderSales(sales) {
     button.disabled = true;
     const { error } = await supabase.from('marketplace_sales').delete().eq('id', sale.id);
     if (error) { button.disabled = false; setStatus(document.querySelector('#appStatus'), `Could not remove sale: ${error.message}`, true); return; }
-    const { data: stockProduct, error: stockReadError } = await supabase.from('marketplace_products').select('stock_quantity').eq('id', sale.product_id).single();
-    if (!stockReadError) await supabase.from('marketplace_products').update({ stock_quantity: Number(stockProduct.stock_quantity || 0) + Number(sale.quantity_sold), is_available: true, updated_at: new Date().toISOString() }).eq('id', sale.product_id);
-    const { data: product, error: productError } = await supabase.from('marketplace_products').select('stock_quantity').eq('id', sale.product_id).single();
-    if (!productError) await supabase.from('marketplace_products').update({ stock_quantity: Number(product.stock_quantity || 0) + Number(sale.quantity_sold), is_available: true, updated_at: new Date().toISOString() }).eq('id', sale.product_id);
-    setStatus(document.querySelector('#appStatus'), 'Sales record removed.');
+    try {
+      await adjustStock(supabase, sale.product_id, Number(sale.quantity_sold));
+      setStatus(document.querySelector('#appStatus'), 'Sales record removed.');
+    } catch (stockError) {
+      setStatus(document.querySelector('#appStatus'), `Sale was removed, but ${stockError.message}`, true);
+    }
     await loadMarketplace();
   }));
 }
@@ -216,7 +219,7 @@ function renderSales(sales) {
 async function loadMarketplace() {
   const [{ data: products, error: productsError }, { data: sales, error: salesError }] = await Promise.all([
     supabase.from('marketplace_products').select('id, name, category, price_amount, currency_code, is_available, is_published, inventory_code, inventory_location, stock_quantity, short_description').order('created_at', { ascending: false }),
-    supabase.from('marketplace_sales').select('id, product_id, quantity_sold, buy_price, sold_price, currency_code, sold_at, notes, marketplace_products(name)').order('sold_at', { ascending: false }).limit(200),
+    fetchAllSales(supabase),
   ]);
   if (productsError) throw productsError;
   if (salesError) throw salesError;
@@ -225,7 +228,7 @@ async function loadMarketplace() {
     const selectedId = saleProductSelect.value;
     saleProductSelect.replaceChildren(new Option('Choose a product', ''));
     products.forEach((product) => {
-      const option = new Option(`${product.name} · ${money(product.price_amount)}`, product.id);
+      const option = new Option(`${product.name} · ${money(product.price_amount, product.currency_code || 'LKR')}`, product.id);
       option.dataset.currency = product.currency_code || 'LKR';
       option.dataset.price = product.price_amount;
       option.dataset.name = product.name;
@@ -234,26 +237,25 @@ async function loadMarketplace() {
     });
     saleProductSelect.value = selectedId;
   }
-  renderSales(sales);
   const activeProducts = products.filter((product) => product.is_published && product.is_available);
-  const totalPotential = activeProducts.reduce((sum, product) => sum + Number(product.price_amount || 0), 0);
-  const totalRevenue = sales.reduce((sum, sale) => sum + Number(sale.sold_price) * Number(sale.quantity_sold), 0);
-  const today = new Date().toISOString().slice(0, 10);
+  const totalPotential = sumByCurrency(activeProducts, (product) => Number(product.price_amount || 0));
+  const totalRevenue = sumByCurrency(sales, saleRevenue);
+  const today = shopToday();
   const todaySales = sales.filter((sale) => sale.sold_at === today);
-  const todayRevenue = todaySales.reduce((sum, sale) => sum + Number(sale.sold_price) * Number(sale.quantity_sold), 0);
-  const todayProfit = todaySales.reduce((sum, sale) => sum + (Number(sale.sold_price) - Number(sale.buy_price)) * Number(sale.quantity_sold), 0);
-  document.querySelector('#todayProfit').textContent = money(todayProfit);
-  document.querySelector('#todayRevenue').textContent = money(todayRevenue);
+  const todayRevenue = sumByCurrency(todaySales, saleRevenue);
+  const todayProfit = sumByCurrency(todaySales, saleProfit);
+  document.querySelector('#todayProfit').textContent = moneyTotals(todayProfit);
+  document.querySelector('#todayRevenue').textContent = moneyTotals(todayRevenue);
   document.querySelector('#todaySaleCount').textContent = `${todaySales.length} completed sale${todaySales.length === 1 ? '' : 's'} today`;
-  const inventoryCost = products.reduce((sum, product) => sum + Number(product.stock_quantity || 0) * Number(product.price_amount || 0), 0);
+  const inventoryCost = inventoryAtCost(products, sales);
   const inventoryUnits = products.reduce((sum, product) => sum + Number(product.stock_quantity || 0), 0);
-  document.querySelector('#inventoryCost').textContent = money(inventoryCost);
-  document.querySelector('#inventoryCount').textContent = `${inventoryUnits} item${inventoryUnits === 1 ? '' : 's'} across ${products.length} products`;
-  document.querySelector('#potentialValue').textContent = money(totalPotential);
+  document.querySelector('#inventoryCost').textContent = moneyTotals(inventoryCost.totals);
+  document.querySelector('#inventoryCount').textContent = `${inventoryUnits} item${inventoryUnits === 1 ? '' : 's'} across ${products.length} products${inventoryCost.missing ? ` · ${inventoryCost.missing} not counted (no buying price yet)` : ''}`;
+  document.querySelector('#potentialValue').textContent = moneyTotals(totalPotential);
   document.querySelector('#salesToday').textContent = todaySales.length;
   document.querySelector('#activeProducts').textContent = activeProducts.length;
   document.querySelector('#recordedSales').textContent = sales.length;
-  document.querySelector('#grossRevenue').textContent = money(totalRevenue);
+  document.querySelector('#grossRevenue').textContent = moneyTotals(totalRevenue);
   document.querySelector('#overviewMessage').textContent = sales.length ? `${sales.length} recorded sale${sales.length === 1 ? '' : 's'}` : 'No sales data yet';
   renderProducts(products); renderInventory(products); renderSales(sales);
 }
@@ -311,9 +313,11 @@ const salePanelButton = document.querySelector('#addSaleButton');
 salePanelButton?.addEventListener('click', () => {
   marketplaceSaleForm.reset();
   delete marketplaceSaleForm.dataset.saleId;
+  delete marketplaceSaleForm.dataset.originalQuantity;
+  delete marketplaceSaleForm.dataset.originalProduct;
   marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Save sale and download bill';
   marketplaceSaleForm.hidden = false;
-  marketplaceSaleForm.elements.sold_at.value = new Date().toISOString().slice(0, 10);
+  marketplaceSaleForm.elements.sold_at.value = shopToday();
   marketplaceSaleForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
 });
 document.querySelector('#cancelSaleButton')?.addEventListener('click', () => { marketplaceSaleForm.hidden = true; marketplaceSaleForm.reset(); delete marketplaceSaleForm.dataset.saleId; delete marketplaceSaleForm.dataset.originalQuantity; delete marketplaceSaleForm.dataset.originalProduct; marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Save sale and download bill'; });
@@ -358,12 +362,8 @@ marketplaceSaleForm?.addEventListener('submit', async (event) => {
     stockChanges.set(selected.value, (stockChanges.get(selected.value) || 0) + (priorSaleProduct === selected.value ? priorSaleQuantity - quantity : -quantity));
     if (priorSaleProduct && priorSaleProduct !== selected.value) stockChanges.set(priorSaleProduct, priorSaleQuantity);
     for (const [productId, delta] of stockChanges) {
-      if (!delta) continue;
-      const { data: stockProduct, error: stockReadError } = await supabase.from('marketplace_products').select('stock_quantity').eq('id', productId).single();
-      if (stockReadError) throw new Error(`Sale was saved, but inventory could not be read: ${stockReadError.message}`);
-      const newQuantity = Math.max(0, Number(stockProduct.stock_quantity || 0) + delta);
-      const { error: stockError } = await supabase.from('marketplace_products').update({ stock_quantity: newQuantity, is_available: newQuantity > 0, updated_at: new Date().toISOString() }).eq('id', productId);
-      if (stockError) throw new Error(`Sale was saved, but inventory could not be updated: ${stockError.message}`);
+      try { await adjustStock(supabase, productId, delta); }
+      catch (stockError) { throw new Error(`Sale was saved, but ${stockError.message}`); }
     }
     setStatus(status, existingSaleId ? 'Sale updated. Preparing updated bill PDF…' : 'Sale saved. Preparing bill PDF…');
     const sale = { id: savedSale.id, product_id: selected.value, quantity_sold: quantity, sold_price: soldPrice, buy_price: buyPrice, currency_code: selected.dataset.currency || 'LKR', sold_at: values.get('sold_at'), notes, marketplace_products: { name: selected.dataset.name } };
