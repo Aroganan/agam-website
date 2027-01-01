@@ -48,6 +48,33 @@ export function sumByCurrency(items, amount) {
   }, {});
 }
 
+export function potentialSalesValue(products, now = Date.now()) {
+  const availableProducts = products.filter((product) => product.is_published && product.is_available && Number(product.stock_quantity) > 0);
+  return sumByCurrency(availableProducts, (product) => customerFacingPrice(product, now) * Number(product.stock_quantity));
+}
+
+export function customerFacingPrice(product, now = Date.now()) {
+  const originalPrice = Number(product.price_amount);
+  const startsAt = product.discount_start_at ? new Date(product.discount_start_at).getTime() : null;
+  const endsAt = product.discount_end_at ? new Date(product.discount_end_at).getTime() : null;
+  const inPeriod = (startsAt === null || startsAt <= now) && (endsAt === null || endsAt >= now);
+  const amount = Number(product.discount_value) || 0;
+  if (!inPeriod || amount <= 0) return originalPrice;
+
+  const discountedPrice = product.discount_type === 'fixed'
+    ? Math.max(0, originalPrice - amount)
+    : originalPrice * (1 - Math.min(amount, 100) / 100);
+  return discountedPrice < originalPrice ? discountedPrice : originalPrice;
+}
+
+export function profitTotalsByCurrency(sales, expenses) {
+  const totals = sumByCurrency(sales, (sale) => (Number(sale.sold_price) - Number(sale.buy_price)) * Number(sale.quantity_sold));
+  Object.entries(sumByCurrency(expenses, (expense) => Number(expense.amount))).forEach(([currency, amount]) => {
+    totals[currency] = (totals[currency] || 0) - amount;
+  });
+  return totals;
+}
+
 // Values stock at the buying price of each product's most recent sale.
 // Products in stock that have never been sold have no known buying price.
 export function inventoryAtCost(products, salesNewestFirst) {

@@ -1,6 +1,7 @@
 import { supabase, supabaseConfigured } from './supabase-client.js';
 import { richHtmlToText, sanitizeRichHtml } from './rich-text.js';
 import { buildProductSlugMap } from './product-slugs.js';
+import { customerFacingPrice } from './marketplace-stock.js?v=11';
 
 const productGrid = document.querySelector('#marketplaceProducts');
 const marketplaceStatus = document.querySelector('#marketplaceStatus');
@@ -42,16 +43,8 @@ function showStatus(message, isError = false) {
 }
 
 function activeDiscount(product, now = Date.now()) {
-  const startsAt = product.discount_start_at ? new Date(product.discount_start_at).getTime() : null;
-  const endsAt = product.discount_end_at ? new Date(product.discount_end_at).getTime() : null;
-  const inPeriod = (startsAt === null || startsAt <= now) && (endsAt === null || endsAt >= now);
-  const amount = Number(product.discount_value) || 0;
-  if (!inPeriod || amount <= 0) return null;
-
   const originalPrice = Number(product.price_amount);
-  const discountedPrice = product.discount_type === 'fixed'
-    ? Math.max(0, originalPrice - amount)
-    : originalPrice * (1 - Math.min(amount, 100) / 100);
+  const discountedPrice = customerFacingPrice(product, now);
   return discountedPrice < originalPrice ? { originalPrice, discountedPrice } : null;
 }
 

@@ -1,5 +1,5 @@
 import { supabase, supabaseConfigured } from './supabase-client.js';
-import { adjustStock, fetchAllSales, inventoryAtCost, shopToday, sumByCurrency } from './marketplace-stock.js';
+import { adjustStock, customerFacingPrice, fetchAllSales, inventoryAtCost, potentialSalesValue, profitTotalsByCurrency, shopToday, sumByCurrency } from './marketplace-stock.js?v=11';
 
 const loginPanel = document.querySelector('#loginPanel');
 const marketplaceApp = document.querySelector('#marketplaceApp');
@@ -26,6 +26,8 @@ function openAddProductPanel(product = null) {
     panel.className = 'marketplace-view';
     panel.dataset.panel = 'add-product';
     panel.innerHTML = `<div class="marketplace-title-row"><div><p class="eyebrow">Shop management</p><h1 id="productFormTitle">Add Product</h1><p>Enter the required details to add or update a marketplace product.</p></div></div><div class="marketplace-card marketplace-form-card"><form id="addProductForm" class="form-grid"><label><span>Product name *</span><input name="name" type="text" maxlength="120" required></label><label><span>Category</span><input name="category" type="text" maxlength="80"></label><div class="two-col"><label><span>Inventory code</span><input name="inventory_code" type="text" readonly placeholder="Generated on save"></label><label><span>Inventory location / shelf *</span><input name="inventory_location" type="text" maxlength="80" value="UNASSIGNED" required placeholder="Example: A-01 / Shelf 2"></label></div><label><span>Starting stock quantity *</span><input name="stock_quantity" type="number" min="0" step="1" value="0" required></label><label><span>Short description *</span><textarea name="short_description" rows="3" maxlength="240" required></textarea></label><div class="two-col"><label><span>Currency *</span><select name="currency_code" required><option value="LKR">LKR</option><option value="USD">USD</option></select></label><label><span>Price *</span><input name="price_amount" type="number" min="0.01" step="0.01" required></label></div><label><span>Product photo (JPEG, PNG or WebP; max 5 MB)</span><input name="image" type="file" accept="image/jpeg,image/png,image/webp"></label><label><span>Availability *</span><select name="is_available" required><option value="true">Available</option><option value="false">Out of stock</option></select></label><label class="admin-publish"><input name="is_published" type="checkbox" checked> Publish this product</label><button class="primary-btn" type="submit">Save product</button></form><p id="addProductStatus" class="marketplace-status" role="status" aria-live="polite"></p></div>`;
+    panel.querySelector('[name="stock_quantity"]').value = '';
+    panel.querySelector('[name="stock_quantity"]').placeholder = 'Enter current physical quantity';
     document.querySelector('.marketplace-content').append(panel);
     panel.querySelector('form').addEventListener('submit', saveNewProduct);
   }
@@ -38,6 +40,7 @@ function resetProductForm() {
   const form = document.querySelector('#addProductForm');
   if (!form) return;
   form.reset();
+  form.elements.stock_quantity.value = '';
   form.dataset.productId = '';
   document.querySelector('#productFormTitle').textContent = 'Add Product';
   form.querySelector('[type="submit"]').textContent = 'Save product';
@@ -155,7 +158,9 @@ function renderInventory(products) {
   const table = document.querySelector('#inventoryTable');
   if (!table) return;
   if (!products.length) { table.innerHTML = '<div class="table-empty">No inventory items yet.</div>'; return; }
-  table.innerHTML = `<div class="table-row table-head"><span>ITEM / CODE</span><span>LOCATION</span><span>QUANTITY</span><span>ACTION</span></div>${products.map((product) => `<div class="table-row inventory-row" data-search="${escapeHtml(`${product.name} ${product.inventory_code} ${product.inventory_location}`.toLowerCase())}"><strong>${escapeHtml(product.name)}<small>${escapeHtml(product.inventory_code || 'No code')}</small></strong><span>${escapeHtml(product.inventory_location || 'UNASSIGNED')}</span><span class="inventory-quantity${Number(product.stock_quantity) === 1 ? ' inventory-low' : ''}">${Number(product.stock_quantity || 0)}${Number(product.stock_quantity) === 1 ? ' · Only 1 left' : ''}</span><span><button class="marketplace-action-button inventory-quantity-button" type="button" data-product-id="${escapeHtml(product.id)}">Update quantity</button></span></div>`).join('')}`;
+  const allQuantitiesZero = products.every((product) => Number(product.stock_quantity) === 0);
+  const stockNotice = allQuantitiesZero ? '<p class="inventory-empty-note">All quantities are currently zero. Set each product to its current physical stock; zero means none is available.</p>' : '';
+  table.innerHTML = `${stockNotice}<div class="table-row table-head"><span>ITEM / CODE</span><span>LOCATION</span><span>QUANTITY</span><span>ACTION</span></div>${products.map((product) => `<div class="table-row inventory-row" data-search="${escapeHtml(`${product.name} ${product.inventory_code} ${product.inventory_location}`.toLowerCase())}"><strong>${escapeHtml(product.name)}<small>${escapeHtml(product.inventory_code || 'No code')}</small></strong><span>${escapeHtml(product.inventory_location || 'UNASSIGNED')}</span><span class="inventory-quantity${Number(product.stock_quantity) === 1 ? ' inventory-low' : ''}">${Number(product.stock_quantity || 0)}${Number(product.stock_quantity) === 1 ? ' · Only 1 left' : ''}</span><span><button class="marketplace-action-button inventory-quantity-button" type="button" data-product-id="${escapeHtml(product.id)}">Update quantity</button></span></div>`).join('')}`;
   table.querySelectorAll('.inventory-quantity-button').forEach((button) => button.addEventListener('click', async () => {
     const product = products.find((item) => item.id === button.dataset.productId);
     if (!product) return;
@@ -171,16 +176,180 @@ function renderInventory(products) {
   }));
 }
 
+function renderDashboardCharts(products, sales) {
+  const monthlyChart = document.querySelector('#monthlySalesChart');
+  const categoryChart = document.querySelector('#inventoryCategoryChart');
+  if (!monthlyChart || !categoryChart) return;
+
+  const months = [];
+  const now = new Date();
+  for (let offset = 5; offset >= 0; offset -= 1) {
+    const date = new Date(now.getFullYear(), now.getMonth() - offset, 1);
+    const key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
+    months.push({
+      key,
+      label: new Intl.DateTimeFormat('en', { month: 'short' }).format(date),
+      units: 0,
+    });
+  }
+  const monthByKey = new Map(months.map((month) => [month.key, month]));
+  sales.forEach((sale) => {
+    const month = monthByKey.get(String(sale.sold_at || '').slice(0, 7));
+    if (month) month.units += Number(sale.quantity_sold) || 0;
+  });
+  const maxUnits = Math.max(...months.map((month) => month.units), 1);
+  monthlyChart.innerHTML = months.map((month) => `<div class="chart-bar-group"><span class="chart-bar-value">${month.units}</span><div class="chart-bar-track"><i style="height:${Math.max(month.units ? 8 : 0, month.units / maxUnits * 100)}%"></i></div><span class="chart-bar-label">${month.label}</span></div>`).join('');
+  monthlyChart.setAttribute('aria-label', `Units sold per month: ${months.map((month) => `${month.label} ${month.units}`).join(', ')}`);
+
+  const quantities = new Map();
+  products.forEach((product) => {
+    const quantity = Number(product.stock_quantity) || 0;
+    if (quantity > 0) {
+      const category = product.category?.trim() || 'Uncategorised';
+      quantities.set(category, (quantities.get(category) || 0) + quantity);
+    }
+  });
+  const slices = [...quantities.entries()].sort((left, right) => right[1] - left[1]);
+  const totalUnits = slices.reduce((sum, [, quantity]) => sum + quantity, 0);
+  const legend = document.querySelector('#inventoryCategoryLegend');
+  if (!totalUnits) {
+    categoryChart.style.background = 'conic-gradient(#34353a 0 100%)';
+    categoryChart.setAttribute('aria-label', 'No inventory stock has been counted yet.');
+    legend.innerHTML = '<p class="chart-empty">Add current stock quantities in Inventory to see this chart.</p>';
+    return;
+  }
+  const palette = ['#ff5962', '#70dcb1', '#aa91ff', '#f1bf5b', '#64b9eb', '#fa8e62'];
+  let position = 0;
+  const gradient = slices.map(([, quantity], index) => {
+    const start = position;
+    position += quantity / totalUnits * 100;
+    return `${palette[index % palette.length]} ${start}% ${position}%`;
+  }).join(', ');
+  categoryChart.style.background = `conic-gradient(${gradient})`;
+  categoryChart.setAttribute('aria-label', `Inventory stock by category: ${slices.map(([category, quantity]) => `${category}, ${quantity}`).join('; ')}`);
+  legend.innerHTML = slices.map(([category, quantity], index) => `<span><i style="--legend-color:${palette[index % palette.length]}"></i>${escapeHtml(category)} <b>${quantity}</b></span>`).join('');
+}
+
+function installDashboardViews() {
+  const dashboardStats = document.querySelectorAll('.marketplace-stats article');
+  const statLabels = ['Total net profit', "Today's net profit", 'Inventory units', 'Potential sales value'];
+  dashboardStats.forEach((card, index) => {
+    const label = card.querySelector('small');
+    if (label) label.textContent = statLabels[index];
+  });
+  if (dashboardStats[0]?.querySelector('em')) dashboardStats[0].querySelector('em').textContent = 'Sales profit less all recorded expenses';
+  if (dashboardStats[1]?.querySelector('em')) dashboardStats[1].querySelector('em').textContent = 'Sales profit less expenses today';
+  if (dashboardStats[3]?.querySelector('em')) dashboardStats[3].querySelector('em').textContent = 'Current stock × customer-visible price';
+  const countLabel = document.querySelector('#todaySaleCount');
+  if (countLabel) countLabel.textContent = 'All recorded sales, less expenses';
+
+  const summaryLabels = document.querySelectorAll('.marketplace-summary b');
+  ['SALES TODAY', 'ACTIVE PRODUCTS', 'RECORDED SALES', 'TOTAL NET PROFIT'].forEach((label, index) => {
+    if (summaryLabels[index]) summaryLabels[index].textContent = label;
+  });
+  const chartArea = document.querySelector('.marketplace-columns');
+  if (chartArea) {
+    chartArea.innerHTML = '<article class="marketplace-card"><div class="card-heading"><div><h2>Sales volume</h2><p>Units sold in the last six months</p></div><span class="muted-label">UNITS</span></div><div id="monthlySalesChart" class="monthly-sales-chart" role="img"></div></article><article class="marketplace-card"><div class="card-heading"><div><h2>Inventory by category</h2><p>Current counted stock</p></div><span class="muted-label">STOCK MIX</span></div><div class="inventory-chart-layout"><div id="inventoryCategoryChart" class="inventory-pie-chart" role="img"></div><div id="inventoryCategoryLegend" class="inventory-chart-legend"></div></div></article>';
+  }
+  const salesPanel = document.querySelector('[data-panel="sales"]');
+  if (salesPanel && !salesPanel.querySelector('#salesNetProfit')) {
+    const profitCard = document.createElement('article');
+    profitCard.className = 'sales-profit-summary';
+    profitCard.innerHTML = `<span class="muted-label">TOTAL NET PROFIT</span><strong id="salesNetProfit">${money(0)}</strong><small>Recorded sales profit less all expenses</small>`;
+    salesPanel.querySelector('.marketplace-title-row').after(profitCard);
+  }
+
+  if (document.querySelector('#expensesPanel')) return;
+  const nav = document.querySelector('#marketplaceNav');
+  const expensesNav = document.createElement('button');
+  expensesNav.type = 'button';
+  expensesNav.dataset.view = 'expenses';
+  expensesNav.innerHTML = '＄ <span>Expenses</span>';
+  nav.querySelector('[data-view="reports"]').before(expensesNav);
+
+  const panel = document.createElement('section');
+  panel.className = 'marketplace-view';
+  panel.dataset.panel = 'expenses';
+  panel.id = 'expensesPanel';
+  panel.innerHTML = `<div class="marketplace-title-row"><div><p class="eyebrow">Business costs</p><h1>Expenses</h1><p>Record additional costs; these are deducted from total and daily profit.</p></div></div><form id="marketplaceExpenseForm" class="marketplace-card form-grid marketplace-expense-form"><div class="two-col"><label><span>Expense category *</span><input name="category" maxlength="80" required placeholder="Delivery, packaging, fees"></label><label><span>Amount *</span><input name="amount" type="number" min="0.01" step="0.01" required></label></div><div class="two-col"><label><span>Currency *</span><select name="currency_code" required><option value="LKR">LKR — Sri Lankan Rupee</option><option value="USD">USD — US Dollar</option></select></label><label><span>Date *</span><input name="expense_date" type="date" required></label></div><label><span>Description (optional)</span><input name="description" maxlength="240" placeholder="What was this expense for?"></label><label><span>Related sale (optional)</span><select name="sale_id"><option value="">General business expense</option></select></label><button class="primary-btn" type="submit">Add expense</button><p id="expenseFormStatus" class="marketplace-status" role="status" aria-live="polite"></p></form><div class="marketplace-card table-card"><div class="card-heading"><h2>Expense records</h2><span id="expenseTotal" class="muted-label">TOTAL: ${money(0)}</span></div><div id="expensesTable" class="marketplace-table"></div></div>`;
+  document.querySelector('.marketplace-content').append(panel);
+  const expenseForm = panel.querySelector('#marketplaceExpenseForm');
+  expenseForm.elements.expense_date.value = shopToday();
+  expenseForm.addEventListener('submit', saveExpense);
+}
+
+async function saveExpense(event) {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = new FormData(form);
+  const status = form.querySelector('#expenseFormStatus');
+  const amount = Number(values.get('amount'));
+  if (!Number.isFinite(amount) || amount <= 0) {
+    setStatus(status, 'Enter an expense amount greater than zero.', true);
+    return;
+  }
+  const button = form.querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    const { error } = await supabase.from('marketplace_expenses').insert({
+      category: values.get('category').trim(),
+      description: values.get('description').trim(),
+      amount,
+      currency_code: values.get('currency_code'),
+      expense_date: values.get('expense_date'),
+      sale_id: values.get('sale_id') || null,
+    });
+    if (error) throw error;
+    form.reset();
+    form.elements.expense_date.value = shopToday();
+    setStatus(status, 'Expense added.');
+    await loadMarketplace();
+  } catch (error) {
+    setStatus(status, `Could not add expense: ${error.message}`, true);
+  } finally {
+    button.disabled = false;
+  }
+}
+
+function renderExpenses(expenses, sales) {
+  const table = document.querySelector('#expensesTable');
+  const total = sumByCurrency(expenses, (expense) => Number(expense.amount));
+  document.querySelector('#expenseTotal').textContent = `TOTAL: ${moneyTotals(total)}`;
+  const saleNames = new Map(sales.map((sale) => [sale.id, sale.marketplace_products?.name || 'Sale']));
+  const saleSelect = document.querySelector('#marketplaceExpenseForm select[name="sale_id"]');
+  const selectedSale = saleSelect.value;
+  saleSelect.replaceChildren(new Option('General business expense', ''));
+  sales.forEach((sale) => saleSelect.append(new Option(`${sale.sold_at} · ${sale.marketplace_products?.name || 'Sale'} · ${money(sale.sold_price, sale.currency_code)}`, sale.id)));
+  saleSelect.value = selectedSale;
+  if (!expenses.length) {
+    table.innerHTML = '<div class="table-empty">No expenses recorded yet.</div>';
+    return;
+  }
+  table.innerHTML = `<div class="table-row table-head"><span>EXPENSE</span><span>DATE</span><span>RELATED SALE</span><span>AMOUNT / ACTION</span></div>${expenses.map((expense) => `<div class="table-row"><strong>${escapeHtml(expense.category)}<small>${escapeHtml(expense.description || '')}</small></strong><span>${escapeHtml(expense.expense_date)}</span><span>${escapeHtml(expense.sale_id ? saleNames.get(expense.sale_id) || 'Sale' : 'General')}</span><span>${money(expense.amount, expense.currency_code)} <button class="marketplace-action-button expense-delete-button" type="button" data-expense-id="${escapeHtml(expense.id)}">Remove</button></span></div>`).join('')}`;
+  table.querySelectorAll('.expense-delete-button').forEach((button) => button.addEventListener('click', async () => {
+    if (!window.confirm('Remove this expense record? This cannot be undone.')) return;
+    button.disabled = true;
+    const { error } = await supabase.from('marketplace_expenses').delete().eq('id', button.dataset.expenseId);
+    if (error) {
+      button.disabled = false;
+      setStatus(document.querySelector('#appStatus'), `Could not remove expense: ${error.message}`, true);
+      return;
+    }
+    setStatus(document.querySelector('#appStatus'), 'Expense removed.');
+    await loadMarketplace();
+  }));
+}
+
 document.querySelector('#inventorySearch')?.addEventListener('input', (event) => {
   const query = event.currentTarget.value.trim().toLowerCase();
   document.querySelectorAll('.inventory-row').forEach((row) => { row.hidden = query && !row.dataset.search.includes(query); });
 });
 
-function renderSales(sales) {
+function renderSales(sales, expenses) {
   const list = document.querySelector('#salesTable');
   document.querySelector('#salesCount').textContent = `${sales.length} RECORD${sales.length === 1 ? '' : 'S'}`;
   if (!sales.length) { list.innerHTML = '<div class="table-empty">No sales recorded yet.</div>'; return; }
-  list.innerHTML = `<div class="table-row table-head"><span>PRODUCT</span><span>DATE</span><span>REVENUE</span><span>PROFIT / ACTIONS</span></div>${sales.slice(0, 20).map((sale) => { const currency = sale.currency_code || 'LKR'; return `<div class="table-row"><strong>${escapeHtml(sale.marketplace_products?.name || 'Deleted product')}</strong><span>${sale.sold_at || '—'}</span><span>${money(saleRevenue(sale), currency)}</span><span class="profit-text">${money(saleProfit(sale), currency)} <button class="marketplace-action-button sale-edit-button" type="button" data-sale-id="${escapeHtml(sale.id)}">Edit</button> <button class="marketplace-action-button sale-delete-button" type="button" data-sale-id="${escapeHtml(sale.id)}">Remove</button></span></div>`; }).join('')}`;
+  list.innerHTML = `<div class="table-row table-head"><span>PRODUCT</span><span>DATE</span><span>QUANTITY</span><span>PROFIT / ACTIONS</span></div>${sales.slice(0, 20).map((sale) => { const currency = sale.currency_code || 'LKR'; const saleExpenses = expenses.filter((expense) => expense.sale_id === sale.id && expense.currency_code === currency).reduce((sum, expense) => sum + Number(expense.amount), 0); return `<div class="table-row"><strong>${escapeHtml(sale.marketplace_products?.name || 'Deleted product')}</strong><span>${sale.sold_at || '—'}</span><span>${Number(sale.quantity_sold)}</span><span class="profit-text">${money(saleProfit(sale) - saleExpenses, currency)} <button class="marketplace-action-button sale-edit-button" type="button" data-sale-id="${escapeHtml(sale.id)}">Edit</button> <button class="marketplace-action-button sale-delete-button" type="button" data-sale-id="${escapeHtml(sale.id)}">Remove</button></span></div>`; }).join('')}`;
   list.querySelectorAll('.sale-edit-button').forEach((button) => button.addEventListener('click', () => {
     const sale = sales.find((item) => item.id === button.dataset.saleId);
     if (!sale) return;
@@ -217,47 +386,51 @@ function renderSales(sales) {
 }
 
 async function loadMarketplace() {
-  const [{ data: products, error: productsError }, { data: sales, error: salesError }] = await Promise.all([
-    supabase.from('marketplace_products').select('id, name, category, price_amount, currency_code, is_available, is_published, inventory_code, inventory_location, stock_quantity, short_description').order('created_at', { ascending: false }),
+  const [{ data: products, error: productsError }, { data: sales, error: salesError }, { data: expenses, error: expensesError }] = await Promise.all([
+    supabase.from('marketplace_products').select('id, name, category, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, is_available, is_published, inventory_code, inventory_location, stock_quantity, short_description').order('created_at', { ascending: false }),
     fetchAllSales(supabase),
+    supabase.from('marketplace_expenses').select('id, category, description, amount, currency_code, expense_date, sale_id, created_at').order('expense_date', { ascending: false }).order('created_at', { ascending: false }),
   ]);
   if (productsError) throw productsError;
   if (salesError) throw salesError;
+  if (expensesError) throw expensesError;
   const saleProductSelect = document.querySelector('#marketplaceSaleForm select[name="product_id"]');
   if (saleProductSelect) {
     const selectedId = saleProductSelect.value;
     saleProductSelect.replaceChildren(new Option('Choose a product', ''));
     products.forEach((product) => {
-      const option = new Option(`${product.name} · ${money(product.price_amount, product.currency_code || 'LKR')}`, product.id);
+      const option = new Option(`${product.name} · ${money(customerFacingPrice(product), product.currency_code || 'LKR')}`, product.id);
       option.dataset.currency = product.currency_code || 'LKR';
-      option.dataset.price = product.price_amount;
+      option.dataset.price = customerFacingPrice(product);
       option.dataset.name = product.name;
       option.dataset.stock = product.stock_quantity ?? 0;
       saleProductSelect.append(option);
     });
     saleProductSelect.value = selectedId;
   }
-  const activeProducts = products.filter((product) => product.is_published && product.is_available);
-  const totalPotential = sumByCurrency(activeProducts, (product) => Number(product.price_amount || 0));
-  const totalRevenue = sumByCurrency(sales, saleRevenue);
+  const totalPotential = potentialSalesValue(products);
+  const netProfit = profitTotalsByCurrency(sales, expenses);
   const today = shopToday();
   const todaySales = sales.filter((sale) => sale.sold_at === today);
-  const todayRevenue = sumByCurrency(todaySales, saleRevenue);
-  const todayProfit = sumByCurrency(todaySales, saleProfit);
-  document.querySelector('#todayProfit').textContent = moneyTotals(todayProfit);
-  document.querySelector('#todayRevenue').textContent = moneyTotals(todayRevenue);
-  document.querySelector('#todaySaleCount').textContent = `${todaySales.length} completed sale${todaySales.length === 1 ? '' : 's'} today`;
+  const todayExpenses = expenses.filter((expense) => expense.expense_date === today);
+  const todayProfit = profitTotalsByCurrency(todaySales, todayExpenses);
+  document.querySelector('#todayProfit').textContent = moneyTotals(netProfit);
+  document.querySelector('#todayRevenue').textContent = moneyTotals(todayProfit);
+  document.querySelector('#salesNetProfit').textContent = moneyTotals(netProfit);
+  document.querySelector('#todaySaleCount').textContent = `${todaySales.length} sale${todaySales.length === 1 ? '' : 's'} today`;
   const inventoryCost = inventoryAtCost(products, sales);
   const inventoryUnits = products.reduce((sum, product) => sum + Number(product.stock_quantity || 0), 0);
-  document.querySelector('#inventoryCost').textContent = moneyTotals(inventoryCost.totals);
-  document.querySelector('#inventoryCount').textContent = `${inventoryUnits} item${inventoryUnits === 1 ? '' : 's'} across ${products.length} products${inventoryCost.missing ? ` · ${inventoryCost.missing} not counted (no buying price yet)` : ''}`;
+  document.querySelector('#inventoryCost').textContent = String(inventoryUnits);
+  const costedInventory = inventoryCost.missing && !Object.keys(inventoryCost.totals).length ? 'Unknown' : moneyTotals(inventoryCost.totals);
+  document.querySelector('#inventoryCount').textContent = inventoryUnits
+    ? `Counted stock · Costed: ${costedInventory}${inventoryCost.missing ? ` · ${inventoryCost.missing} product${inventoryCost.missing === 1 ? '' : 's'} without a buying price` : ''}`
+    : `${products.length} products · Set current quantities in Inventory`;
   document.querySelector('#potentialValue').textContent = moneyTotals(totalPotential);
   document.querySelector('#salesToday').textContent = todaySales.length;
-  document.querySelector('#activeProducts').textContent = activeProducts.length;
+  document.querySelector('#activeProducts').textContent = products.filter((product) => product.is_published && product.is_available).length;
   document.querySelector('#recordedSales').textContent = sales.length;
-  document.querySelector('#grossRevenue').textContent = moneyTotals(totalRevenue);
-  document.querySelector('#overviewMessage').textContent = sales.length ? `${sales.length} recorded sale${sales.length === 1 ? '' : 's'}` : 'No sales data yet';
-  renderProducts(products); renderInventory(products); renderSales(sales);
+  document.querySelector('#grossRevenue').textContent = moneyTotals(netProfit);
+  renderProducts(products); renderInventory(products); renderSales(sales, expenses); renderExpenses(expenses, sales); renderDashboardCharts(products, sales);
 }
 
 async function verifyAdmin(user) {
@@ -269,12 +442,16 @@ async function verifyAdmin(user) {
     await loadMarketplace();
   } catch (loadError) {
     const needsInventoryMigration = loadError.code === '42703' || /column .* does not exist/i.test(loadError.message);
+    const needsExpensesMigration = ['42P01', 'PGRST205'].includes(loadError.code) || /marketplace_expenses.*does not exist/i.test(loadError.message);
     setStatus(document.querySelector('#appStatus'), needsInventoryMigration
       ? 'Inventory database update is required. Run backend/inventory-migration.sql in Supabase, then refresh this page.'
-      : `Could not load marketplace data: ${loadError.message}`, true);
+      : needsExpensesMigration
+        ? 'Expenses database update is required. Run backend/marketplace-expenses-migration.sql in Supabase, then refresh this page.'
+        : `Could not load marketplace data: ${loadError.message}`, true);
   }
 }
 
+installDashboardViews();
 document.querySelectorAll('a[href="marketplace-products.html"]').forEach((link) => { link.href = 'marketplace.html?view=manage-products'; });
 const productsNavLink = document.querySelector('#marketplaceNav a[href="marketplace.html?view=manage-products"]');
 if (productsNavLink) {
