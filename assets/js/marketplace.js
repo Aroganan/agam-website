@@ -1,7 +1,7 @@
 import { supabase, supabaseConfigured } from './supabase-client.js';
 import { richHtmlToText, sanitizeRichHtml } from './rich-text.js';
 import { buildProductSlugMap } from './product-slugs.js';
-import { customerFacingPrice } from './marketplace-stock.js?v=11';
+import { customerFacingPrice } from './marketplace-stock.js?v=12';
 
 const productGrid = document.querySelector('#marketplaceProducts');
 const marketplaceStatus = document.querySelector('#marketplaceStatus');
@@ -13,6 +13,8 @@ const productDialogContent = document.querySelector('#marketplaceProductDialogCo
 const closeDialogButton = document.querySelector('#closeMarketplaceDialog');
 const marketplaceHeading = document.querySelector('#marketplace-products h1');
 const marketplaceIntro = document.querySelector('.marketplace-intro');
+const comboOfferSection = document.querySelector('#marketplaceComboOffers');
+const comboOfferGrid = document.querySelector('#marketplaceComboGrid');
 const defaultHeading = marketplaceHeading.textContent;
 const defaultIntro = marketplaceIntro.textContent;
 let products = [];
@@ -154,6 +156,91 @@ function makeOrderLink(product) {
     }
   });
   return orderLink;
+}
+
+function comboWhatsAppLink(offer, items) {
+  const configuredLink = document.querySelector('[data-content-href="contact.whatsapp.href"]');
+  const baseUrl = configuredLink instanceof HTMLAnchorElement ? configuredLink.href : 'https://wa.me/94716889450';
+  const url = new URL(baseUrl);
+  if (url.protocol !== 'https:' || !['wa.me', 'api.whatsapp.com'].includes(url.hostname)) {
+    throw new Error('The WhatsApp contact link is not configured correctly. Please contact AGAM directly.');
+  }
+  const itemSummary = items.map((item) => `${item.quantity} × ${item.product.name}`).join(', ');
+  url.searchParams.set('text', `Hello, I would like to order the "${offer.name}" combo (${itemSummary}) for ${formatPrice(offer.price_amount, offer.currency_code)}. Please share the next steps.`);
+  return url.toString();
+}
+
+function renderComboOffer(offer) {
+  const items = (offer.marketplace_combo_offer_items || []).map((item) => {
+    const product = Array.isArray(item.marketplace_products) ? item.marketplace_products[0] : item.marketplace_products;
+    return { product, quantity: Number(item.quantity) };
+  });
+  if (items.length < 2 || items.some(({ product, quantity }) => !product || !product.is_published || !product.is_available || Number(product.stock_quantity) < quantity)) return;
+
+  const card = document.createElement('article');
+  card.className = 'marketplace-combo-card';
+  const photo = document.createElement('img');
+  photo.src = publicImageUrl(items[0].product.image_path);
+  photo.alt = '';
+  photo.loading = 'lazy';
+  photo.decoding = 'async';
+  const content = document.createElement('div');
+  content.className = 'marketplace-combo-copy';
+  const title = document.createElement('h3');
+  title.textContent = offer.name;
+  const description = document.createElement('p');
+  description.textContent = offer.description || 'A special price when you order these products together.';
+  const components = document.createElement('ul');
+  components.className = 'marketplace-combo-items';
+  items.forEach(({ product, quantity }) => {
+    const component = document.createElement('li');
+    component.textContent = `${quantity} × ${product.name}`;
+    components.append(component);
+  });
+  const originalTotal = items.reduce((total, { product, quantity }) => total + customerFacingPrice(product) * quantity, 0);
+  const price = document.createElement('p');
+  price.className = 'marketplace-combo-price';
+  const currentPrice = document.createElement('strong');
+  currentPrice.textContent = formatPrice(offer.price_amount, offer.currency_code);
+  price.append(currentPrice);
+  if (originalTotal > Number(offer.price_amount)) {
+    const regularPrice = document.createElement('del');
+    regularPrice.textContent = formatPrice(originalTotal, offer.currency_code);
+    price.append(regularPrice);
+  }
+  const order = document.createElement('a');
+  order.className = 'primary-btn link-btn';
+  order.href = '#';
+  order.target = '_blank';
+  order.rel = 'noopener noreferrer';
+  order.textContent = 'Order combo on WhatsApp';
+  order.addEventListener('click', (event) => {
+    try {
+      order.href = comboWhatsAppLink(offer, items);
+    } catch (error) {
+      event.preventDefault();
+      showStatus(error.message, true);
+    }
+  });
+  content.append(title, description, components, price, order);
+  card.append(photo, content);
+  comboOfferGrid.append(card);
+}
+
+async function loadComboOffers() {
+  if (!supabaseConfigured || !comboOfferGrid || !comboOfferSection) return;
+  const { data, error } = await supabase.from('marketplace_combo_offers')
+    .select('id, name, description, price_amount, currency_code, marketplace_combo_offer_items(quantity, marketplace_products(id, name, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, image_path, stock_quantity, is_available, is_published, archived_at))')
+    .eq('is_published', true)
+    .eq('is_available', true)
+    .order('created_at', { ascending: false });
+  if (error) {
+    console.error('Unable to load Marketplace combo offers:', error.message);
+    return;
+  }
+  comboOfferGrid.replaceChildren();
+  data.forEach(renderComboOffer);
+  comboOfferSection.hidden = !comboOfferGrid.children.length;
 }
 
 function renderRating(product) {
@@ -517,4 +604,7 @@ productDialog.addEventListener('click', (event) => {
   if (event.target === productDialog) productDialog.close();
 });
 
-if (productGrid && marketplaceStatus) loadProducts();
+if (productGrid && marketplaceStatus) {
+  loadProducts();
+  loadComboOffers();
+}

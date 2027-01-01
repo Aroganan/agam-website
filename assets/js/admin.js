@@ -1,6 +1,7 @@
 import { supabase, supabaseConfigured } from './supabase-client.js';
 import { sanitizeRichHtml } from './rich-text.js';
-import { adjustStock, fetchAllSales, readStock, shopToday } from './marketplace-stock.js';
+import { adjustStock, fetchAllSales, readStock, shopToday } from './marketplace-stock.js?v=13';
+import { permanentlyDeleteProduct } from './marketplace-product-actions.js';
 
 const loginPanel = document.querySelector('#loginPanel');
 const dashboard = document.querySelector('#dashboard');
@@ -299,16 +300,28 @@ async function loadGallery() {
 async function loadProducts() {
   let result = await supabase
     .from('marketplace_products')
-    .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, image_paths, is_available, is_published, archived_at, archived_was_published, created_at')
+    .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, image_paths, is_available, is_published, archived_at, archived_was_published, inventory_location, stock_quantity, created_at')
     .order('created_at', { ascending: false });
   if (result.error?.code === '42703' && /image_paths/i.test(result.error.message)) {
     result = await supabase
       .from('marketplace_products')
-      .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, is_available, is_published, archived_at, archived_was_published, created_at')
+      .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, is_available, is_published, archived_at, archived_was_published, inventory_location, stock_quantity, created_at')
       .order('created_at', { ascending: false });
   }
   const { data, error } = result;
   if (error) throw new Error(productLoadErrorMessage(error));
+  const { data: costs, error: costsError } = await supabase.from('marketplace_product_costs').select('product_id, purchase_price');
+  if (costsError) {
+    throw new Error(/marketplace_product_costs|does not exist/i.test(costsError.message)
+      ? 'Purchase-cost database update is required. Run backend/marketplace-product-and-combo-migration.sql in Supabase, then refresh this page.'
+      : `Could not load purchase costs: ${costsError.message}`);
+  }
+  const costByProduct = new Map(costs.map((cost) => [cost.product_id, cost.purchase_price]));
+  data.forEach((product) => { product.purchase_price = costByProduct.get(product.id) ?? null; });
+  const categoryList = document.querySelector('#storeCategories');
+  categoryList.replaceChildren(...[...new Set(data.map((product) => product.category?.trim()).filter(Boolean))]
+    .sort((left, right) => left.localeCompare(right))
+    .map((category) => new Option(category, category)));
 
   productList.replaceChildren();
   const showingArchived = productArchiveFilter.value === 'archived';
@@ -340,11 +353,17 @@ async function loadProducts() {
     shortDescription.textContent = item.short_description;
     const price = document.createElement('p');
     price.textContent = `${formatProductPrice(item.price_amount, item.currency_code)}${Number(item.discount_value) > 0 ? ` · ${item.discount_type === 'percentage' ? `${item.discount_value}%` : formatProductPrice(item.discount_value, item.currency_code)} discount` : ''}`;
+    const purchaseCost = document.createElement('p');
+    purchaseCost.textContent = item.purchase_price === null
+      ? 'Purchase cost not entered'
+      : `Purchase cost: ${formatProductPrice(item.purchase_price, item.currency_code)}`;
+    const stock = document.createElement('p');
+    stock.textContent = `Stock: ${Number(item.stock_quantity || 0)} · ${item.inventory_location || 'Jaffna'}`;
     const state = document.createElement('p');
     state.textContent = item.archived_at
       ? 'Archived · Sales history retained'
       : `${item.is_published ? 'Published' : 'Draft'} · ${item.is_available ? 'Available' : 'Unavailable'}`;
-    details.append(name, brand, category, shortDescription, price, state);
+    details.append(name, brand, category, shortDescription, price, purchaseCost, stock, state);
     if (item.rating !== null) {
       const rating = document.createElement('p');
       rating.textContent = `★ ${Number(item.rating).toFixed(1)}${item.rating_count ? ` · ${item.rating_count} reviews` : ''}`;
@@ -380,6 +399,9 @@ async function loadProducts() {
       productForm.elements.discount_end_at.value = toLocalDateTime(item.discount_end_at);
       productForm.elements.rating.value = item.rating ?? '';
       productForm.elements.rating_count.value = item.rating_count ?? 0;
+      productForm.elements.purchase_price.value = item.purchase_price ?? '';
+      productForm.elements.stock_quantity.value = item.stock_quantity ?? 0;
+      productForm.elements.inventory_location.value = item.inventory_location === 'Colombo' ? 'Colombo' : 'Jaffna';
       productForm.elements.image.value = '';
       productForm.querySelector(`input[name="is_available"][value="${item.is_available ? 'true' : 'false'}"]`).checked = true;
       productForm.elements.is_published.checked = item.is_published;
@@ -428,7 +450,24 @@ async function loadProducts() {
       }
     });
 
-    actions.append(editButton, archiveButton);
+    const deleteButton = document.createElement('button');
+    deleteButton.className = 'secondary-btn danger-btn';
+    deleteButton.type = 'button';
+    deleteButton.textContent = 'Delete permanently';
+    deleteButton.addEventListener('click', async () => {
+      deleteButton.disabled = true;
+      try {
+        const message = await permanentlyDeleteProduct(supabase, item);
+        if (message) showStatus(productStatus, message, message.startsWith('Product deleted, but'));
+      } catch (deleteError) {
+        showStatus(productStatus, deleteError.message, true);
+      } finally {
+        await loadProducts().catch((loadError) => showStatus(productStatus, `Products could not refresh: ${loadError.message}`, true));
+        deleteButton.disabled = false;
+      }
+    });
+
+    actions.append(editButton, archiveButton, deleteButton);
     card.append(image, details, actions);
     productList.append(card);
   });
@@ -490,6 +529,9 @@ async function loadEnquiries() {
 }
 
 function salesErrorMessage(error) {
+  if (/product_name_snapshot|combo_offer_id|marketplace_combo_sale_items|marketplace_combo_offers/i.test(error.message)) {
+    return 'Marketplace product/combo database update is required. Run backend/marketplace-product-and-combo-migration.sql in Supabase, then refresh this page.';
+  }
   if (error.code === '42P01' || error.code === '42703' || /relation .*marketplace_sales|column .* does not exist/i.test(error.message)) {
     return 'Sales dashboard needs its database table. Run backend/marketplace-sales-migration.sql in Supabase, then refresh this page.';
   }
@@ -534,19 +576,26 @@ function renderSalesSummary(sales) {
 }
 
 async function loadSalesDashboard() {
-  const [{ data: products, error: productsError }, { data: sales, error: salesError }] = await Promise.all([
+  const [{ data: products, error: productsError }, { data: costs, error: costsError }, { data: sales, error: salesError }] = await Promise.all([
     supabase.from('marketplace_products').select('id, name, price_amount, currency_code').is('archived_at', null).order('name', { ascending: true }),
+    supabase.from('marketplace_product_costs').select('product_id, purchase_price'),
     fetchAllSales(supabase),
   ]);
   if (productsError) throw new Error(salesErrorMessage(productsError));
+  if (costsError) throw new Error(/marketplace_product_costs|does not exist/i.test(costsError.message)
+    ? 'Purchase-cost database update is required. Run backend/marketplace-product-and-combo-migration.sql in Supabase, then refresh this page.'
+    : `Could not load product purchase costs: ${costsError.message}`);
   if (salesError) throw new Error(salesErrorMessage(salesError));
 
+  const costByProduct = new Map(costs.map((cost) => [cost.product_id, cost.purchase_price]));
   const productSelect = salesForm.elements.product_id;
   productSelect.replaceChildren(new Option('Choose a product', ''));
   products.forEach((product) => {
     const option = new Option(`${product.name} · ${formatProductPrice(product.price_amount, product.currency_code)}`, product.id);
     option.dataset.currency = product.currency_code;
     option.dataset.price = product.price_amount;
+    option.dataset.purchasePrice = costByProduct.get(product.id) ?? '';
+    option.dataset.name = product.name;
     productSelect.append(option);
   });
 
@@ -567,7 +616,7 @@ async function loadSalesDashboard() {
     card.className = 'admin-sale-card';
     const details = document.createElement('div');
     const title = document.createElement('strong');
-    title.textContent = relatedProduct?.name || 'Deleted product';
+    title.textContent = item.combo_name_snapshot || item.product_name_snapshot || relatedProduct?.name || 'Deleted product';
     const meta = document.createElement('p');
     meta.textContent = `${item.sold_at} · ${item.quantity_sold} unit${Number(item.quantity_sold) === 1 ? '' : 's'} · ${formatProductPrice(item.sold_price, currency)} each`;
     const numbers = document.createElement('p');
@@ -585,17 +634,28 @@ async function loadSalesDashboard() {
     deleteButton.addEventListener('click', async () => {
       if (!window.confirm(`Delete this sale record for ${title.textContent}?`)) return;
       deleteButton.disabled = true;
-      const { error } = await supabase.from('marketplace_sales').delete().eq('id', item.id);
-      if (error) {
-        showStatus(salesStatus, `Could not delete sale: ${error.message}`, true);
+      const isComboSale = Boolean(item.combo_offer_id || item.combo_name_snapshot);
+      const deleteResult = isComboSale
+        ? await supabase.rpc('delete_marketplace_combo_sale', { p_sale_id: item.id })
+        : await supabase.from('marketplace_sales').delete().eq('id', item.id);
+      if (deleteResult.error) {
+        showStatus(salesStatus, `Could not delete sale: ${deleteResult.error.message}`, true);
         deleteButton.disabled = false;
         return;
       }
-      try {
-        await adjustStock(supabase, item.product_id, Number(item.quantity_sold));
-        showStatus(salesStatus, 'Sale record deleted.');
-      } catch (stockError) {
-        showStatus(salesStatus, `Sale was deleted, but ${stockError.message}`, true);
+      if (isComboSale) {
+        showStatus(salesStatus, 'Combo sale removed and component stock restored.');
+      } else {
+        if (!item.product_id) {
+          showStatus(salesStatus, 'Sale record deleted. The original product was already deleted, so no stock was changed.');
+        } else {
+          try {
+            await adjustStock(supabase, item.product_id, Number(item.quantity_sold));
+            showStatus(salesStatus, 'Sale record deleted.');
+          } catch (stockError) {
+            showStatus(salesStatus, `Sale was deleted, but ${stockError.message}`, true);
+          }
+        }
       }
       await loadSalesDashboard();
     });
@@ -709,6 +769,10 @@ if (requireConfiguration()) {
     const imageFiles = values.getAll('images').filter((file) => file instanceof File && file.size > 0);
     const hasNewImages = imageFiles.length > 0;
     const price = Number(values.get('price_amount'));
+    const purchasePriceText = values.get('purchase_price').trim();
+    const stockQuantityText = values.get('stock_quantity').trim();
+    const purchasePrice = Number(purchasePriceText);
+    const stockQuantity = Number(stockQuantityText);
     const discountValue = Number(values.get('discount_value') || 0);
     const currency = values.get('currency_code');
     const ratingValue = values.get('rating').trim();
@@ -727,6 +791,15 @@ if (requireConfiguration()) {
       showStatus(productStatus, 'A short description is required for every marketplace product.', true);
       return;
     }
+    if (!values.get('category').trim()) {
+      showStatus(productStatus, 'Choose or enter a product category.', true);
+      return;
+    }
+    const categories = [...document.querySelector('#storeCategories').options].map((option) => option.value.trim().toLocaleLowerCase());
+    if (!categories.includes(values.get('category').trim().toLocaleLowerCase()) && categories.length >= 5) {
+      showStatus(productStatus, 'The store already has five categories. Reuse an existing category.', true);
+      return;
+    }
     if (imageFiles.length > 5) {
       showStatus(productStatus, 'Choose no more than five product photos.', true);
       return;
@@ -737,6 +810,14 @@ if (requireConfiguration()) {
     }
     if (!Number.isFinite(price) || price <= 0) {
       showStatus(productStatus, 'Enter a product price greater than zero.', true);
+      return;
+    }
+    if (!purchasePriceText || !Number.isFinite(purchasePrice) || purchasePrice < 0) {
+      showStatus(productStatus, 'Enter the purchase cost for this product (zero is allowed).', true);
+      return;
+    }
+    if (!stockQuantityText || !Number.isInteger(stockQuantity) || stockQuantity < 0) {
+      showStatus(productStatus, 'Stock quantity must be a whole number of zero or more.', true);
       return;
     }
     if (!Number.isFinite(discountValue) || discountValue < 0 || (values.get('discount_type') === 'percentage' && discountValue > 100)) {
@@ -803,7 +884,9 @@ if (requireConfiguration()) {
         discount_end_at: discountEnd ? new Date(discountEnd).toISOString() : null,
         rating,
         rating_count: ratingCount,
-        is_available: values.get('is_available') === 'true',
+        inventory_location: values.get('inventory_location'),
+        stock_quantity: stockQuantity,
+        is_available: values.get('is_available') === 'true' && stockQuantity > 0,
         is_published: values.has('is_published'),
         updated_at: new Date().toISOString(),
       };
@@ -813,15 +896,21 @@ if (requireConfiguration()) {
       }
 
       const saveResult = productId
-        ? await supabase.from('marketplace_products').update(record).eq('id', productId)
-        : await supabase.from('marketplace_products').insert({ ...record, image_path: uploadedPaths[0], image_paths: uploadedPaths });
+        ? await supabase.from('marketplace_products').update(record).eq('id', productId).select('id').single()
+        : await supabase.from('marketplace_products').insert({ ...record, image_path: uploadedPaths[0], image_paths: uploadedPaths }).select('id').single();
       if (saveResult.error) throw new Error(`Could not save product: ${saveResult.error.message}`);
       productSaved = true;
 
       let cleanupWarning = '';
+      const { error: costError } = await supabase.from('marketplace_product_costs').upsert({
+        product_id: saveResult.data.id,
+        purchase_price: purchasePrice,
+        updated_at: new Date().toISOString(),
+      });
+      if (costError) cleanupWarning = ` Product was saved, but its purchase cost could not be saved: ${costError.message}`;
       if (hasNewImages && previousImagePaths.length) {
         const { error: oldImageError } = await supabase.storage.from('site-media').remove(previousImagePaths);
-        if (oldImageError) cleanupWarning = ` Product was saved, but its previous images could not be removed: ${oldImageError.message}`;
+        if (oldImageError) cleanupWarning += ` Previous images could not be removed: ${oldImageError.message}`;
       }
 
       const wasEditing = Boolean(productId);
@@ -946,6 +1035,8 @@ if (requireConfiguration()) {
     const option = event.target.selectedOptions[0];
     if (!option?.value) return;
     salesForm.elements.sold_price.value = option.dataset.price || '';
+    salesForm.elements.buy_price.value = option.dataset.purchasePrice || '';
+    salesForm.elements.buy_price.readOnly = option.dataset.purchasePrice === '';
     salesForm.elements.sold_price.dataset.auto = 'true';
   });
   salesForm.elements.sold_price.addEventListener('input', () => {
@@ -958,8 +1049,10 @@ if (requireConfiguration()) {
     const quantity = Number(values.get('quantity_sold'));
     const buyPrice = Number(values.get('buy_price'));
     const soldPrice = Number(values.get('sold_price'));
-    if (!productOption?.value || !Number.isInteger(quantity) || quantity < 1 || !Number.isFinite(buyPrice) || buyPrice < 0 || !Number.isFinite(soldPrice) || soldPrice <= 0) {
-      showStatus(salesStatus, 'Choose a product and enter valid units and prices.', true);
+    if (!productOption?.value || productOption.dataset.purchasePrice === '' || !Number.isInteger(quantity) || quantity < 1 || !Number.isFinite(buyPrice) || buyPrice < 0 || !Number.isFinite(soldPrice) || soldPrice <= 0) {
+      showStatus(salesStatus, productOption?.dataset.purchasePrice === ''
+        ? 'Enter this product’s actual purchase cost on the product form before recording its sale.'
+        : 'Choose a product and enter valid units and prices.', true);
       return;
     }
     saveSaleButton.disabled = true;
@@ -968,6 +1061,7 @@ if (requireConfiguration()) {
       if (quantity > stock) throw new Error(`only ${stock} in stock. Update the quantity in the marketplace Inventory page first.`);
       const { error } = await supabase.from('marketplace_sales').insert({
         product_id: productOption.value,
+        product_name_snapshot: productOption.dataset.name,
         quantity_sold: quantity,
         buy_price: buyPrice,
         sold_price: soldPrice,

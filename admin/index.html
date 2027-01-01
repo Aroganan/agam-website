@@ -106,13 +106,13 @@
         <section id="productsPanel" class="panel admin-section admin-panel-view" hidden>
           <div class="admin-section-heading"><div><p class="eyebrow">Shop management</p><h2>Marketplace products</h2></div></div>
           <button class="secondary-btn admin-back-button" type="button" data-admin-home>Back to admin sections</button>
-          <p class="admin-help">Product name, short description, price, up to five photos, and an availability choice are required. The long description and other details are optional.</p>
+          <p class="admin-help">Set a required category, purchase cost, physical stock and Jaffna/Colombo location. Choose one to five photos when adding a product; existing products keep their current photos unless you replace them.</p>
           <form id="productForm" class="form-grid admin-product-form">
             <input name="product_id" type="hidden" />
             <label><span>Product name</span><input name="name" type="text" maxlength="120" required /></label>
             <label><span>Brand name (optional)</span><input name="brand" type="text" maxlength="120" /></label>
-            <label><span>Category (optional)</span><input name="category" type="text" maxlength="80" placeholder="Home, accessories, electronics" /></label>
-            <label><span>Short description (required)</span><textarea name="short_description" rows="2" maxlength="240" required></textarea></label>
+            <label><span>Category (required; up to five store categories)</span><input name="category" type="text" list="storeCategories" maxlength="80" required placeholder="Choose or add a category" /><datalist id="storeCategories"></datalist></label>
+            <label><span>Short description (required)</span><textarea name="short_description" rows="10" maxlength="240" required></textarea></label>
             <fieldset class="admin-rich-description"><legend>Full description (optional)</legend>
               <div class="admin-rich-toolbar" role="toolbar" aria-label="Description formatting">
                 <button class="secondary-btn" type="button" data-rich-command="bold" aria-label="Bold"><strong>B</strong></button>
@@ -134,6 +134,11 @@
               <label><span>Price</span><input name="price_amount" type="number" min="0.01" step="0.01" required /></label>
             </div>
             <div class="two-col">
+              <label><span>Purchase cost per item (required)</span><input name="purchase_price" type="number" min="0" step="0.01" required /></label>
+              <label><span>Starting/current stock quantity</span><input name="stock_quantity" type="number" min="0" step="1" value="0" required /></label>
+            </div>
+            <label><span>Inventory location</span><select name="inventory_location" required><option value="Jaffna">Jaffna</option><option value="Colombo">Colombo</option></select></label>
+            <div class="two-col">
               <label><span>Discount type</span><select name="discount_type"><option value="percentage">Percentage (%)</option><option value="fixed">Fixed amount</option></select></label>
               <label><span>Discount amount</span><input name="discount_value" type="number" min="0" step="0.01" value="0" /></label>
             </div>
@@ -145,7 +150,7 @@
               <label><span>Customer rating (0–5, optional)</span><input name="rating" type="number" min="0" max="5" step="0.1" /></label>
               <label><span>Number of reviews</span><input name="rating_count" type="number" min="0" step="1" value="0" /></label>
             </div>
-            <label><span>Product photos (JPEG, PNG or WebP; up to 5 images, max 5 MB each)</span><input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple /></label>
+            <label><span>Product photos (1–5 images; JPEG, PNG or WebP; max 5 MB each)</span><input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple /></label>
             <p class="admin-help admin-image-guidance">Recommended: 1200 × 900 px (4:3) images for the product-card frame. Keep the product centered with a little space around it. On edit, selecting photos replaces the current gallery.</p>
             <fieldset class="admin-availability"><legend>Order availability <span aria-hidden="true">*</span></legend>
               <label class="admin-publish"><input name="is_available" type="radio" value="true" required /> Available for orders</label>
@@ -177,7 +182,7 @@
               <label><span>Sale date</span><input name="sold_at" type="date" required /></label>
             </div>
             <div class="two-col">
-              <label><span>Buying price per unit</span><input name="buy_price" type="number" min="0" step="0.01" required /></label>
+              <label><span>Purchase cost per unit</span><input name="buy_price" type="number" min="0" step="0.01" required /></label>
               <label><span>Selling price per unit</span><input name="sold_price" type="number" min="0.01" step="0.01" required /></label>
             </div>
             <label><span>Note (optional)</span><input name="notes" type="text" maxlength="500" placeholder="Order, customer or batch note" /></label>
@@ -188,6 +193,6 @@
         </section>
       </section>
     </main>
-    <script type="module" src="../assets/js/admin.js?v=7"></script>
+    <script type="module" src="../assets/js/admin.js?v=8"></script>
   </body>
 </html>

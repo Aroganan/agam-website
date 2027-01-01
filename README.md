@@ -81,14 +81,17 @@ first, ordered by when they were pinned; pinning a 10th automatically unpins
 the oldest pin. The admin can upload, pin, and delete photos. Only upload
 customer photos you have permission to publish.
 
-The Marketplace can list products from any category. The admin panel manages
-brand, category, short and full descriptions, search keywords, product rating,
-LKR or USD price, timed percentage or fixed-amount discounts, availability,
-publication and photos. Customers can search, filter and sort listings, open
-full details in a centered dialog, and start an order in WhatsApp; the site does
-not take online payments.
+The Marketplace supports up to five store-wide categories, required for each
+product. Admins manage descriptions, customer price, actual purchase cost,
+Jaffna/Colombo stock location, quantity, availability, publication, discounts,
+and one-to-five photos. Purchase costs are in an admin-only table and are not
+exposed by the public catalogue API. Customers can search, filter and sort
+listings, open full details in a centered dialog, and start an order in
+WhatsApp; the site does not take online payments. Published combo offers appear
+above regular Marketplace products. Combo sales deduct all component stock in a
+single database transaction and retain component snapshots for sale history.
 
-The home page also displays the three most recently published Marketplace
+The home page also displays the six most recently published Marketplace
 products. Product cards use descriptive slugs and open a live product detail
 route immediately; generated `/products/<slug>.html` pages provide crawlable
 product content, related products, a gallery, canonical/Open Graph metadata and
@@ -153,23 +156,38 @@ enabled.
    prevent archived products from being read by public catalogue queries.
 8. Run `backend/marketplace-expenses-migration.sql` after the sales migration to
    enable expense tracking. Run this after `backend/marketplace-sales-migration.sql`.
-9. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
+9. Run `backend/marketplace-product-and-combo-migration.sql` after the sales,
+   inventory and product-archive migrations. It adds admin-only purchase costs,
+   the five-category limit, combo offers and atomic combo-sale stock handling,
+   plus sale-name snapshots so permanent product deletion preserves history.
+   Existing product costs are intentionally left blank; enter actual costs in
+   Manage Products before using inventory valuation or recording new sales.
+10. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
    submissions while preserving existing enquiries. This is safe to run on
    deployments using the previous policy.
-10. Run `backend/remove-city-location-copy.sql` to update previously published
+11. Run `backend/remove-city-location-copy.sql` to update previously published
    service-location text to the island-wide delivery wording.
-11. In Supabase Auth, disable public sign-ups and create/invite an account for
+12. In Supabase Auth, disable public sign-ups and create/invite an account for
    the site administrator. Copy that user's UUID into `public.admin_users`
    using the SQL editor:
    `insert into public.admin_users (user_id) values ('YOUR-AUTH-USER-UUID');`
-12. Copy the project URL and the **publishable/anon key** into
+13. Copy the project URL and the **publishable/anon key** into
    `assets/js/supabase-config.js`. This file is public; never put a
    service-role/secret key in the website.
-13. Open `/admin/` on the deployed site and sign in. Use the content keys
+14. Open `/admin/` on the deployed site and sign in. Use the content keys
    marked with `data-content` or `data-content-image` in the HTML when adding
    or editing displayed content. Gallery and product image uploads are limited
    to JPEG, PNG or WebP files up to 5 MB each. Marketplace product photos are
    recommended at 1200 × 900 px (4:3) and up to five may be uploaded per product.
+
+Permanent product deletion removes its row, purchase-cost record and stored
+images. Historical sales keep their product-name snapshot and become unlinked;
+combo offers that use the deleted product are unpublished. The separate Archive
+control remains available when you want to hide a product without deleting it.
+The Marketplace dashboard shows net profit after recorded expenses, total
+expenses, inventory purchase cost, monthly sales revenue, category retail-value
+charts, and in-stock demanded items. Products with no recorded purchase cost
+are reported as unknown rather than being estimated from prior sales.
 
 Products can be **archived** from the admin product list. Archived items are
 hidden from the public shop and future sales selection while their rows, photos,

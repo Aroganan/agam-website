@@ -28,7 +28,7 @@ export async function fetchAllSales(supabase) {
   const sales = [];
   for (;;) {
     const { data, error } = await supabase.from('marketplace_sales')
-      .select('id, product_id, quantity_sold, buy_price, sold_price, currency_code, sold_at, notes, created_at, marketplace_products(name)')
+      .select('id, product_id, product_name_snapshot, combo_offer_id, combo_name_snapshot, quantity_sold, buy_price, sold_price, currency_code, sold_at, notes, created_at, marketplace_products(name), marketplace_combo_sale_items(product_id, product_name, quantity)')
       .order('sold_at', { ascending: false })
       .order('created_at', { ascending: false })
       .order('id', { ascending: true })
@@ -49,7 +49,7 @@ export function sumByCurrency(items, amount) {
 }
 
 export function potentialSalesValue(products, now = Date.now()) {
-  const availableProducts = products.filter((product) => product.is_published && product.is_available && Number(product.stock_quantity) > 0);
+  const availableProducts = products.filter((product) => !product.archived_at && product.is_published && product.is_available && Number(product.stock_quantity) > 0);
   return sumByCurrency(availableProducts, (product) => customerFacingPrice(product, now) * Number(product.stock_quantity));
 }
 
@@ -75,15 +75,14 @@ export function profitTotalsByCurrency(sales, expenses) {
   return totals;
 }
 
-// Values stock at the buying price of each product's most recent sale.
-// Products in stock that have never been sold have no known buying price.
-export function inventoryAtCost(products, salesNewestFirst) {
-  const latestSale = new Map();
-  salesNewestFirst.forEach((sale) => { if (!latestSale.has(sale.product_id)) latestSale.set(sale.product_id, sale); });
+// Purchase costs are stored separately from public product data.
+export function inventoryValueTotals(products) {
   const inStock = products.filter((product) => Number(product.stock_quantity) > 0);
-  const costed = inStock.filter((product) => latestSale.has(product.id)).map((product) => {
-    const sale = latestSale.get(product.id);
-    return { currency_code: sale.currency_code, cost: Number(sale.buy_price) * Number(product.stock_quantity) };
-  });
-  return { totals: sumByCurrency(costed, (item) => item.cost), missing: inStock.length - costed.length };
+  const costed = inStock.filter((product) => product.purchase_price !== null && product.purchase_price !== undefined && Number.isFinite(Number(product.purchase_price)));
+  return {
+    totals: sumByCurrency(costed, (product) => Number(product.purchase_price) * Number(product.stock_quantity)),
+    missing: inStock.length - costed.length,
+    missingUnits: inStock.filter((product) => product.purchase_price === null || product.purchase_price === undefined || !Number.isFinite(Number(product.purchase_price)))
+      .reduce((sum, product) => sum + Number(product.stock_quantity), 0),
+  };
 }

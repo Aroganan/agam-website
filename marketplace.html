@@ -17,6 +17,7 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
     <link rel="stylesheet" href="assets/css/styles.css?v=14" />
+    <link rel="stylesheet" href="assets/css/marketplace-combos.css?v=1" />
     <script src="assets/js/site-motion.js?v=7" defer></script>
   </head>
   <body class="marketing-page">
@@ -49,6 +50,10 @@
               <p class="marketplace-intro">Explore products across categories, compare details, view prices in LKR or USD, and order through WhatsApp. Ask us about delivery across Sri Lanka.</p>
             </div>
           </div>
+          <section id="marketplaceComboOffers" class="marketplace-combo-section" hidden aria-labelledby="marketplaceComboHeading">
+            <div class="marketplace-combo-heading"><div><p class="eyebrow">Limited-time bundles</p><h2 id="marketplaceComboHeading">Combo offers</h2><p>More value when you shop these items together.</p></div></div>
+            <div id="marketplaceComboGrid" class="marketplace-combo-grid"></div>
+          </section>
           <div class="marketplace-controls" role="search">
             <label class="marketplace-search"><span>Search products</span><input id="marketplaceSearch" type="search" placeholder="Try a product, brand or keyword" autocomplete="off" /></label>
             <label class="marketplace-category-filter"><span>Category</span><select id="marketplaceCategory"><option value="">All categories</option></select></label>
@@ -151,6 +156,6 @@
       </footer>
     </div>
     <script type="module" src="assets/js/site-content.js?v=2"></script>
-    <script type="module" src="assets/js/marketplace.js?v=11"></script>
+    <script type="module" src="assets/js/marketplace.js?v=12"></script>
   </body>
 </html>
