@@ -462,6 +462,7 @@ async function loadProducts() {
     .from('marketplace_products')
     .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, image_paths, is_available, stock_quantity, created_at')
     .eq('is_published', true)
+    .is('archived_at', null)
     .order('created_at', { ascending: false });
 
   if (result.error?.code === '42703' && /image_paths|stock_quantity/i.test(result.error.message)) {
@@ -469,6 +470,7 @@ async function loadProducts() {
       .from('marketplace_products')
       .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, is_available, created_at')
       .eq('is_published', true)
+      .is('archived_at', null)
       .order('created_at', { ascending: false });
   }
   const { data, error } = result;

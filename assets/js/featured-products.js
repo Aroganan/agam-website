@@ -94,6 +94,7 @@ async function loadFeaturedProducts() {
       .from('marketplace_products')
       .select('id, name, short_description, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, image_path, created_at')
       .eq('is_published', true)
+      .is('archived_at', null)
       .order('created_at', { ascending: false })
       .range(from, from + 999);
 

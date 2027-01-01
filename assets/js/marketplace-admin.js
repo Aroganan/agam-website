@@ -387,7 +387,7 @@ function renderSales(sales, expenses) {
 
 async function loadMarketplace() {
   const [{ data: products, error: productsError }, { data: sales, error: salesError }, { data: expenses, error: expensesError }] = await Promise.all([
-    supabase.from('marketplace_products').select('id, name, category, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, is_available, is_published, inventory_code, inventory_location, stock_quantity, short_description').order('created_at', { ascending: false }),
+    supabase.from('marketplace_products').select('id, name, category, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, is_available, is_published, inventory_code, inventory_location, stock_quantity, short_description').is('archived_at', null).order('created_at', { ascending: false }),
     fetchAllSales(supabase),
     supabase.from('marketplace_expenses').select('id, category, description, amount, currency_code, expense_date, sale_id, created_at').order('expense_date', { ascending: false }).order('created_at', { ascending: false }),
   ]);
@@ -441,13 +441,16 @@ async function verifyAdmin(user) {
   try {
     await loadMarketplace();
   } catch (loadError) {
+    const needsArchiveMigration = /archived_at/i.test(loadError.message);
     const needsInventoryMigration = loadError.code === '42703' || /column .* does not exist/i.test(loadError.message);
     const needsExpensesMigration = ['42P01', 'PGRST205'].includes(loadError.code) || /marketplace_expenses.*does not exist/i.test(loadError.message);
-    setStatus(document.querySelector('#appStatus'), needsInventoryMigration
-      ? 'Inventory database update is required. Run backend/inventory-migration.sql in Supabase, then refresh this page.'
+    setStatus(document.querySelector('#appStatus'), needsArchiveMigration
+      ? 'Product archive database update is required. Run backend/product-archive-migration.sql in Supabase, then refresh this page.'
       : needsExpensesMigration
         ? 'Expenses database update is required. Run backend/marketplace-expenses-migration.sql in Supabase, then refresh this page.'
-        : `Could not load marketplace data: ${loadError.message}`, true);
+        : needsInventoryMigration
+          ? 'Inventory database update is required. Run backend/inventory-migration.sql in Supabase, then refresh this page.'
+          : `Could not load marketplace data: ${loadError.message}`, true);
   }
 }
 

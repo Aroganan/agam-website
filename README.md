@@ -149,35 +149,35 @@ enabled.
 6. Run `backend/inventory-migration.sql` to add inventory codes, shelf locations
    and stock quantities. Both admin sales pages need it. Stock starts at 0, so
    set the real quantities on the marketplace dashboard's Inventory page.
-7. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
+7. Run `backend/product-archive-migration.sql` to add safe product archiving and
+   prevent archived products from being read by public catalogue queries.
+8. Run `backend/marketplace-expenses-migration.sql` after the sales migration to
+   enable expense tracking. Run this after `backend/marketplace-sales-migration.sql`.
+9. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
    submissions while preserving existing enquiries. This is safe to run on
    deployments using the previous policy.
-8. Run `backend/remove-city-location-copy.sql` to update previously published
+10. Run `backend/remove-city-location-copy.sql` to update previously published
    service-location text to the island-wide delivery wording.
-9. In Supabase Auth, disable public sign-ups and create/invite an account for
+11. In Supabase Auth, disable public sign-ups and create/invite an account for
    the site administrator. Copy that user's UUID into `public.admin_users`
    using the SQL editor:
    `insert into public.admin_users (user_id) values ('YOUR-AUTH-USER-UUID');`
-10. Copy the project URL and the **publishable/anon key** into
+12. Copy the project URL and the **publishable/anon key** into
    `assets/js/supabase-config.js`. This file is public; never put a
    service-role/secret key in the website.
-11. Open `/admin/` on the deployed site and sign in. Use the content keys
+13. Open `/admin/` on the deployed site and sign in. Use the content keys
    marked with `data-content` or `data-content-image` in the HTML when adding
    or editing displayed content. Gallery and product image uploads are limited
    to JPEG, PNG or WebP files up to 5 MB each. Marketplace product photos are
    recommended at 1200 × 900 px (4:3) and up to five may be uploaded per product.
 
-Products can be removed from the admin panel with **Delete**, which also
-removes the stored product photo. For a database-only removal in the Supabase
-SQL editor, target one known product UUID rather than deleting the whole table:
-
-```sql
-delete from public.marketplace_products
-where id = 'PRODUCT-UUID';
-```
-
-The database-only command does not remove the photo from Supabase Storage; use
-the admin panel when you want both the product record and its photo removed.
+Products can be **archived** from the admin product list. Archived items are
+hidden from the public shop and future sales selection while their rows, photos,
+stock and historical sales remain intact. Use the Active/Archived filter to
+restore an item; its prior published/draft state is preserved. Run the archive
+migration before using this control. Static product pages are rebuilt by the
+scheduled `Publish Marketplace Pages` workflow; run that workflow manually after
+archiving if you need the generated files refreshed immediately.
 
 The starter content keys for PCB copy and the PCB team section are inserted by
 the schema script. Content changes are only rendered where the matching

@@ -3543,6 +3543,19 @@ h1, h2, h3, h4 {
   margin-top: 22px;
 }
 
+.admin-product-archive-filter {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: max-content;
+  max-width: 100%;
+  margin-top: 18px;
+}
+
+.admin-product-archive-filter select {
+  min-width: 180px;
+}
+
 .admin-product-card {
   display: grid;
   grid-template-columns: minmax(95px, 0.4fr) minmax(0, 1fr);

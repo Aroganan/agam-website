@@ -457,6 +457,7 @@ async function fetchPublishedProducts() {
   for (let offset = 0; ; offset += PAGE_SIZE) {
     const url = new URL('/rest/v1/marketplace_products', SUPABASE_URL);
     url.searchParams.set('is_published', 'eq.true');
+    url.searchParams.set('archived_at', 'is.null');
     url.searchParams.set('order', 'created_at.desc');
 
     const requestHeaders = {

@@ -18,6 +18,7 @@ const galleryList = document.querySelector('#galleryList');
 const productForm = document.querySelector('#productForm');
 const productStatus = document.querySelector('#productStatus');
 const productList = document.querySelector('#productList');
+const productArchiveFilter = document.querySelector('#productArchiveFilter');
 const saveProductButton = document.querySelector('#saveProductButton');
 const cancelProductEditButton = document.querySelector('#cancelProductEdit');
 const productDescriptionEditor = document.querySelector('#productDescriptionEditor');
@@ -91,6 +92,9 @@ function toLocalDateTime(value) {
 
 function productLoadErrorMessage(error) {
   if (error.code === '42703' || /column .* does not exist/i.test(error.message)) {
+    if (/archived_at|archived_was_published/i.test(error.message)) {
+      return 'Product archive database update is required. Run backend/product-archive-migration.sql in Supabase, then refresh this page.';
+    }
     return 'Marketplace database needs updating. Run backend/marketplace-enhancements.sql in Supabase, then refresh this page.';
   }
   return `Could not load marketplace products: ${error.message}`;
@@ -295,24 +299,26 @@ async function loadGallery() {
 async function loadProducts() {
   let result = await supabase
     .from('marketplace_products')
-    .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, image_paths, is_available, is_published, created_at')
+    .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, image_paths, is_available, is_published, archived_at, archived_was_published, created_at')
     .order('created_at', { ascending: false });
   if (result.error?.code === '42703' && /image_paths/i.test(result.error.message)) {
     result = await supabase
       .from('marketplace_products')
-      .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, is_available, is_published, created_at')
+      .select('id, name, brand, category, short_description, description, keywords, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, rating, rating_count, image_path, is_available, is_published, archived_at, archived_was_published, created_at')
       .order('created_at', { ascending: false });
   }
   const { data, error } = result;
   if (error) throw new Error(productLoadErrorMessage(error));
 
   productList.replaceChildren();
-  if (!data.length) {
-    productList.textContent = 'No products added yet.';
+  const showingArchived = productArchiveFilter.value === 'archived';
+  const visibleProducts = data.filter((product) => Boolean(product.archived_at) === showingArchived);
+  if (!visibleProducts.length) {
+    productList.textContent = showingArchived ? 'No archived products.' : 'No active products added yet.';
     return;
   }
 
-  data.forEach((item) => {
+  visibleProducts.forEach((item) => {
     const card = document.createElement('article');
     card.className = 'admin-product-card';
 
@@ -335,7 +341,9 @@ async function loadProducts() {
     const price = document.createElement('p');
     price.textContent = `${formatProductPrice(item.price_amount, item.currency_code)}${Number(item.discount_value) > 0 ? ` · ${item.discount_type === 'percentage' ? `${item.discount_value}%` : formatProductPrice(item.discount_value, item.currency_code)} discount` : ''}`;
     const state = document.createElement('p');
-    state.textContent = `${item.is_published ? 'Published' : 'Draft'} · ${item.is_available ? 'Available' : 'Unavailable'}`;
+    state.textContent = item.archived_at
+      ? 'Archived · Sales history retained'
+      : `${item.is_published ? 'Published' : 'Draft'} · ${item.is_available ? 'Available' : 'Unavailable'}`;
     details.append(name, brand, category, shortDescription, price, state);
     if (item.rating !== null) {
       const rating = document.createElement('p');
@@ -380,44 +388,55 @@ async function loadProducts() {
       productForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
 
-    const deleteButton = document.createElement('button');
-    deleteButton.className = 'secondary-btn danger-btn';
-    deleteButton.type = 'button';
-    deleteButton.textContent = 'Delete';
-    deleteButton.addEventListener('click', async () => {
-      if (!window.confirm(`Delete "${item.name}" from the marketplace and image storage?`)) return;
-      deleteButton.disabled = true;
+    const archiveButton = document.createElement('button');
+    archiveButton.className = item.archived_at ? 'secondary-btn' : 'secondary-btn danger-btn';
+    archiveButton.type = 'button';
+    archiveButton.textContent = item.archived_at ? 'Restore' : 'Archive';
+    archiveButton.addEventListener('click', async () => {
+      const isArchived = Boolean(item.archived_at);
+      if (!isArchived && !window.confirm(`Archive "${item.name}"? It will be hidden from the shop, while its sales history is retained.`)) return;
+      archiveButton.disabled = true;
       try {
-        const { error: hideError } = await supabase
+        const changes = isArchived
+          ? {
+            archived_at: null,
+            archived_was_published: null,
+            is_published: item.archived_was_published === true,
+            updated_at: new Date().toISOString(),
+          }
+          : {
+            archived_at: new Date().toISOString(),
+            archived_was_published: item.is_published,
+            is_published: false,
+            updated_at: new Date().toISOString(),
+          };
+        const { error } = await supabase
           .from('marketplace_products')
-          .update({ is_published: false, updated_at: new Date().toISOString() })
+          .update(changes)
           .eq('id', item.id);
-        if (hideError) throw new Error(`Could not hide product before deletion: ${hideError.message}`);
-
-        const { error: storageError } = await supabase.storage.from('site-media').remove(productImagePaths(item));
-        if (storageError) throw new Error(`Product is hidden, but its image could not be deleted: ${storageError.message}. Retry deletion after checking storage permissions.`);
-
-        const { error: rowError } = await supabase.from('marketplace_products').delete().eq('id', item.id);
-        if (rowError) throw new Error(`Product image deleted, but its hidden record could not be removed: ${rowError.message}.`);
-
-        showStatus(productStatus, 'Product and stored image deleted.');
-      } catch (deleteError) {
-        showStatus(productStatus, deleteError.message, true);
+        if (error) throw new Error(`Could not ${isArchived ? 'restore' : 'archive'} product: ${error.message}`);
+        showStatus(productStatus, isArchived ? 'Product restored.' : 'Product archived. Sales history and images were retained.');
+      } catch (archiveError) {
+        showStatus(productStatus, archiveError.message, true);
       } finally {
         try {
           await loadProducts();
         } catch (loadError) {
           showStatus(productStatus, `Products could not refresh: ${loadError.message}`, true);
         }
-        deleteButton.disabled = false;
+        archiveButton.disabled = false;
       }
     });
 
-    actions.append(editButton, deleteButton);
+    actions.append(editButton, archiveButton);
     card.append(image, details, actions);
     productList.append(card);
   });
 }
+
+productArchiveFilter.addEventListener('change', () => {
+  loadProducts().catch((loadError) => showStatus(productStatus, loadError.message, true));
+});
 
 async function loadEnquiries() {
   const { data, error } = await supabase
@@ -516,7 +535,7 @@ function renderSalesSummary(sales) {
 
 async function loadSalesDashboard() {
   const [{ data: products, error: productsError }, { data: sales, error: salesError }] = await Promise.all([
-    supabase.from('marketplace_products').select('id, name, price_amount, currency_code').order('name', { ascending: true }),
+    supabase.from('marketplace_products').select('id, name, price_amount, currency_code').is('archived_at', null).order('name', { ascending: true }),
     fetchAllSales(supabase),
   ]);
   if (productsError) throw new Error(salesErrorMessage(productsError));

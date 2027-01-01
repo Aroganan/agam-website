@@ -36,6 +36,7 @@ async function queryProducts(supabase, includeGallery, includeStock = true) {
       .from('marketplace_products')
       .select(selectedFields)
       .eq('is_published', true)
+      .is('archived_at', null)
       .order('created_at', { ascending: false })
       .range(from, from + 999);
 
