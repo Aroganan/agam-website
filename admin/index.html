@@ -130,14 +130,14 @@
             </fieldset>
             <label><span>Search keywords (comma-separated)</span><input name="keywords" type="text" maxlength="500" placeholder="home, gift, accessories" /></label>
             <div class="two-col">
-              <label><span>Currency</span><select name="currency_code" required><option value="LKR">LKR — Sri Lankan Rupee</option><option value="USD">USD — US Dollar</option></select></label>
-              <label><span>Price</span><input name="price_amount" type="number" min="0.01" step="0.01" required /></label>
+              <label><span>Initial purchase cost per item (what you paid)</span><input name="purchase_price" type="number" min="0" step="0.01" required /></label>
+              <label><span>Customer selling price</span><input name="price_amount" type="number" min="0.01" step="0.01" required /></label>
             </div>
+            <label><span>Currency</span><select name="currency_code" required><option value="LKR">LKR — Sri Lankan Rupee</option><option value="USD">USD — US Dollar</option></select></label>
             <div class="two-col">
-              <label><span>Purchase cost per item (required)</span><input name="purchase_price" type="number" min="0" step="0.01" required /></label>
               <label><span>Starting/current stock quantity</span><input name="stock_quantity" type="number" min="0" step="1" value="0" required /></label>
+              <label><span>Inventory location</span><select name="inventory_location" required><option value="Jaffna">Jaffna</option><option value="Colombo">Colombo</option></select></label>
             </div>
-            <label><span>Inventory location</span><select name="inventory_location" required><option value="Jaffna">Jaffna</option><option value="Colombo">Colombo</option></select></label>
             <div class="two-col">
               <label><span>Discount type</span><select name="discount_type"><option value="percentage">Percentage (%)</option><option value="fixed">Fixed amount</option></select></label>
               <label><span>Discount amount</span><input name="discount_value" type="number" min="0" step="0.01" value="0" /></label>
@@ -193,6 +193,6 @@
         </section>
       </section>
     </main>
-    <script type="module" src="../assets/js/admin.js?v=8"></script>
+    <script type="module" src="../assets/js/admin.js?v=9"></script>
   </body>
 </html>

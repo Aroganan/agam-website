@@ -21,6 +21,7 @@ html, body { overflow-x: hidden; }
 .marketplace-table .table-row > * { min-width: 0; overflow-wrap: anywhere; }
 .marketplace-table .table-row > strong { display: block; line-height: 1.35; }
 .marketplace-table .table-row > strong small { display: block; margin-top: 5px; color: #898b92; font-size: .62rem; font-weight: 500; letter-spacing: .04em; overflow-wrap: anywhere; }
+.marketplace-table .inventory-cost-row { grid-template-columns: 1.45fr .8fr 1fr 1.25fr auto; min-width: 780px; }
 .marketplace-form-card { min-height: 0; padding: 20px; }
 .marketplace-form-card .form-grid { max-width: 760px; }
 .marketplace-form-card .admin-publish { display: flex; align-items: center; }

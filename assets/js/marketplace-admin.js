@@ -31,7 +31,7 @@ function openAddProductPanel(product = null) {
     const panel = document.createElement('section');
     panel.className = 'marketplace-view';
     panel.dataset.panel = 'add-product';
-    panel.innerHTML = `<div class="marketplace-title-row"><div><p class="eyebrow">Shop management</p><h1 id="productFormTitle">Add Product</h1><p>Enter product details, inventory location and the actual purchase cost.</p></div></div><div class="marketplace-card marketplace-form-card"><form id="addProductForm" class="form-grid"><label><span>Product name *</span><input name="name" type="text" maxlength="120" required></label><label><span>Category (required; five maximum)</span><input name="category" type="text" list="storeCategoriesAdmin" maxlength="80" required><datalist id="storeCategoriesAdmin"></datalist></label><div class="two-col"><label><span>Inventory code</span><input name="inventory_code" type="text" readonly placeholder="Generated on save"></label><label><span>Inventory location *</span><select name="inventory_location" required><option value="Jaffna">Jaffna</option><option value="Colombo">Colombo</option></select></label></div><label><span>Current physical stock quantity *</span><input name="stock_quantity" type="number" min="0" step="1" required></label><label><span>Short description *</span><textarea name="short_description" rows="15" maxlength="240" required></textarea></label><div class="two-col"><label><span>Currency *</span><select name="currency_code" required><option value="LKR">LKR</option><option value="USD">USD</option></select></label><label><span>Customer price *</span><input name="price_amount" type="number" min="0.01" step="0.01" required></label></div><label><span>Purchase cost per item *</span><input name="purchase_price" type="number" min="0" step="0.01" required></label><label><span>Product photos (1–5 images, JPEG/PNG/WebP; max 5 MB each)</span><input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><label><span>Availability *</span><select name="is_available" required><option value="true">Available</option><option value="false">Out of stock</option></select></label><label class="admin-publish"><input name="is_published" type="checkbox" checked> Publish this product</label><button class="primary-btn" type="submit">Save product</button></form><p id="addProductStatus" class="marketplace-status" role="status" aria-live="polite"></p></div>`;
+    panel.innerHTML = `<div class="marketplace-title-row"><div><p class="eyebrow">Shop management</p><h1 id="productFormTitle">Add Product</h1><p>Enter purchase cost separately from the customer selling price.</p></div></div><div class="marketplace-card marketplace-form-card"><form id="addProductForm" class="form-grid"><label><span>Product name *</span><input name="name" type="text" maxlength="120" required></label><label><span>Category (required; five maximum)</span><input name="category" type="text" list="storeCategoriesAdmin" maxlength="80" required><datalist id="storeCategoriesAdmin"></datalist></label><div class="two-col"><label><span>Inventory code</span><input name="inventory_code" type="text" readonly placeholder="Generated on save"></label><label><span>Inventory location *</span><select name="inventory_location" required><option value="Jaffna">Jaffna</option><option value="Colombo">Colombo</option></select></label></div><label><span>Current physical stock quantity *</span><input name="stock_quantity" type="number" min="0" step="1" required></label><label><span>Short description *</span><textarea name="short_description" rows="15" maxlength="240" required></textarea></label><div class="two-col"><label><span>Initial purchase cost per item (what you paid) *</span><input name="purchase_price" type="number" min="0" step="0.01" required></label><label><span>Customer selling price *</span><input name="price_amount" type="number" min="0.01" step="0.01" required></label></div><label><span>Currency *</span><select name="currency_code" required><option value="LKR">LKR</option><option value="USD">USD</option></select></label><label><span>Product photos (1–5 images, JPEG/PNG/WebP; max 5 MB each)</span><input name="images" type="file" accept="image/jpeg,image/png,image/webp" multiple></label><label><span>Availability *</span><select name="is_available" required><option value="true">Available</option><option value="false">Out of stock</option></select></label><label class="admin-publish"><input name="is_published" type="checkbox" checked> Publish this product</label><button class="primary-btn" type="submit">Save product</button></form><p id="addProductStatus" class="marketplace-status" role="status" aria-live="polite"></p></div>`;
     panel.querySelector('[name="stock_quantity"]').value = '';
     panel.querySelector('[name="stock_quantity"]').placeholder = 'Enter current physical quantity';
     document.querySelector('.marketplace-content').append(panel);
@@ -72,7 +72,9 @@ function populateProductForm(product) {
   form.elements.is_published.checked = Boolean(product.is_published);
   document.querySelector('#productFormTitle').textContent = 'Manage Product';
   form.querySelector('[type="submit"]').textContent = 'Update product';
-  setStatus(document.querySelector('#addProductStatus'), 'Choose a new photo only if you want to replace the current one.');
+  setStatus(document.querySelector('#addProductStatus'), product.purchase_price === null || product.purchase_price === undefined
+    ? 'Enter the actual purchase cost per item. This is different from the customer selling price.'
+    : 'Choose a new photo only if you want to replace the current one.');
 }
 
 function showMarketplaceView(view) {
@@ -242,15 +244,20 @@ function renderInventoryCost(products) {
     table.innerHTML = '<div class="table-empty">No stock quantities recorded. Update physical quantities in Inventory.</div>';
     return;
   }
-  table.innerHTML = `<div class="table-row table-head"><span>PRODUCT</span><span>LOCATION</span><span>QTY × PURCHASE COST</span><span>INVENTORY COST</span></div>${stocked.map((product) => {
+  table.innerHTML = `<div class="table-row table-head inventory-cost-row"><span>PRODUCT</span><span>LOCATION</span><span>QTY × PURCHASE COST</span><span>INVENTORY COST</span><span>COST ENTRY</span></div>${stocked.map((product) => {
     const cost = product.purchase_price === null || product.purchase_price === undefined
       ? 'Unknown — enter the actual cost'
       : money(Number(product.purchase_price) * Number(product.stock_quantity), product.currency_code || 'LKR');
     const unitCost = product.purchase_price === null || product.purchase_price === undefined
       ? 'Not entered'
       : money(product.purchase_price, product.currency_code || 'LKR');
-    return `<div class="table-row"><strong>${escapeHtml(product.name)}<small>${escapeHtml(product.inventory_code || '')}</small></strong><span>${escapeHtml(product.inventory_location || 'Jaffna')}</span><span>${Number(product.stock_quantity)} × ${escapeHtml(unitCost)}</span><span>${escapeHtml(cost)}</span></div>`;
+    const costAction = product.purchase_price === null || product.purchase_price === undefined ? 'Add cost' : 'Edit cost';
+    return `<div class="table-row inventory-cost-row"><strong>${escapeHtml(product.name)}<small>${escapeHtml(product.inventory_code || '')}</small></strong><span>${escapeHtml(product.inventory_location || 'Jaffna')}</span><span>${Number(product.stock_quantity)} × ${escapeHtml(unitCost)}</span><span>${escapeHtml(cost)}</span><span><button class="marketplace-action-button cost-entry-button" type="button" data-product-id="${escapeHtml(product.id)}">${costAction}</button></span></div>`;
   }).join('')}`;
+  table.querySelectorAll('.cost-entry-button').forEach((button) => button.addEventListener('click', () => {
+    const product = products.find((item) => item.id === button.dataset.productId);
+    if (product) openAddProductPanel(product);
+  }));
 }
 
 function renderDashboardCharts(products, sales) {

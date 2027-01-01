@@ -160,8 +160,9 @@ enabled.
    inventory and product-archive migrations. It adds admin-only purchase costs,
    the five-category limit, combo offers and atomic combo-sale stock handling,
    plus sale-name snapshots so permanent product deletion preserves history.
-   Existing product costs are intentionally left blank; enter actual costs in
-   Manage Products before using inventory valuation or recording new sales.
+   Existing product costs are intentionally left blank; use the Add cost action
+   in Inventory Total Cost or edit the product in Manage Products to enter each
+   actual cost before using inventory valuation or recording new sales.
 10. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
    submissions while preserving existing enquiries. This is safe to run on
    deployments using the previous policy.
@@ -187,7 +188,9 @@ control remains available when you want to hide a product without deleting it.
 The Marketplace dashboard shows net profit after recorded expenses, total
 expenses, inventory purchase cost, monthly sales revenue, category retail-value
 charts, and in-stock demanded items. Products with no recorded purchase cost
-are reported as unknown rather than being estimated from prior sales.
+are reported as unknown rather than being estimated from prior sales. New
+products require an initial purchase cost, shown separately before the
+customer selling price in the product form.
 
 Products can be **archived** from the admin product list. Archived items are
 hidden from the public shop and future sales selection while their rows, photos,
