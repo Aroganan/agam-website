@@ -115,7 +115,7 @@ async function loadFeaturedProducts() {
   }
 
   const productSlugs = buildProductSlugMap(allProducts);
-  allProducts.slice(0, 6).forEach((product) => renderProduct(product, productSlugs));
+  allProducts.slice(0, 8).forEach((product) => renderProduct(product, productSlugs));
   productsStatus.hidden = true;
 }
 

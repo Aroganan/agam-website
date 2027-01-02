@@ -519,7 +519,7 @@ async function generateProductFeeds() {
   await Promise.all([
     writeFile(path.join(OUTPUT_DIR, 'sitemap.xml'), buildSitemap(products), 'utf8'),
     writeFile(path.join(OUTPUT_DIR, 'google-merchant-feed.xml'), buildMerchantFeed(products), 'utf8'),
-    updateGeneratedProductLinks(path.join(OUTPUT_DIR, 'index.html'), products.slice(0, 6), { allProducts: products }),
+    updateGeneratedProductLinks(path.join(OUTPUT_DIR, 'index.html'), products.slice(0, 8), { allProducts: products }),
     updateGeneratedProductLinks(path.join(OUTPUT_DIR, 'marketplace.html'), products, { includeCategories: true }),
     ...products.map((product) => writeFile(
       path.join(PRODUCT_PAGES_DIR, `${productSlugs.get(String(product.id))}.html`),
