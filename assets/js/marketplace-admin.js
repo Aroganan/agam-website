@@ -13,6 +13,8 @@ const marketplaceSaleForm = document.querySelector('#marketplaceSaleForm');
 let marketplaceProducts = [];
 let comboOffers = [];
 let marketplaceSales = [];
+let marketplaceCustomers = [];
+let marketplaceDocuments = [];
 let marketplaceCategoryNames = [];
 let inventoryChartCurrency = 'LKR';
 const money = (value, currency = 'LKR') => new Intl.NumberFormat(currency === 'USD' ? 'en-US' : 'en-LK', { style: 'currency', currency, maximumFractionDigits: 2 }).format(Number(value || 0));
@@ -79,9 +81,91 @@ function populateProductForm(product) {
 
 function showMarketplaceView(view) {
   document.querySelectorAll('[data-panel]').forEach((panel) => { panel.hidden = panel.dataset.panel !== view; });
-  document.querySelectorAll('[data-view]').forEach((item) => item.classList.toggle('is-active', item.dataset.view === view));
+  const activeView = view === 'add-product' ? 'manage-products' : view;
+  document.querySelectorAll('[data-view]').forEach((item) => item.classList.toggle('is-active', item.dataset.view === activeView));
+  const titleByView = {
+    overview: 'Home Dashboard',
+    'manage-products': 'Manage Products',
+    'add-product': document.querySelector('#productFormTitle')?.textContent || 'Add Product',
+    sales: 'Marketplace Sales',
+    orders: 'Orders',
+    inventory: 'Inventory',
+    'inventory-cost': 'Inventory Total Cost',
+    customers: 'Customers',
+    bills: 'Bills & Quotations',
+    reports: 'Reports',
+  };
   const label = document.querySelector('#pageLabel');
-  if (label) label.textContent = view === 'add-product' ? 'Add Product' : document.querySelector(`[data-view="${view}"]`)?.textContent.trim() || 'Home Dashboard';
+  if (label) label.textContent = titleByView[view] || 'Home Dashboard';
+  const breadcrumbProducts = document.querySelector('#breadcrumbProducts');
+  const breadcrumbSeparator = document.querySelector('#breadcrumbSeparator');
+  if (breadcrumbProducts) breadcrumbProducts.hidden = view !== 'add-product';
+  if (breadcrumbSeparator) breadcrumbSeparator.hidden = view !== 'add-product';
+  const workspaceButton = document.querySelector('.marketplace-breadcrumb [data-view="overview"]');
+  if (workspaceButton) workspaceButton.classList.toggle('is-current', view === 'overview');
+  if (view) history.replaceState({}, '', view === 'overview' ? 'marketplace.html' : `marketplace.html?view=${encodeURIComponent(view)}`);
+}
+
+function setupTablePagination(table, searchPlaceholder) {
+  const heading = table.closest('.table-card')?.querySelector('.card-heading');
+  if (!heading) return;
+  let tools = heading.querySelector('.table-tools');
+  if (!tools) {
+    tools = document.createElement('div');
+    tools.className = 'table-tools';
+    const search = document.createElement('input');
+    search.type = 'search';
+    search.className = 'table-search';
+    search.placeholder = searchPlaceholder;
+    search.setAttribute('aria-label', searchPlaceholder);
+    const pageSize = document.createElement('select');
+    pageSize.className = 'table-page-size';
+    pageSize.setAttribute('aria-label', 'Rows per page');
+    [10, 25, 50].forEach((size) => pageSize.add(new Option(`${size} per page`, String(size))));
+    tools.append(search, pageSize);
+    heading.append(tools);
+    const pagination = document.createElement('div');
+    pagination.className = 'table-pagination';
+    pagination.innerHTML = '<button type="button" class="marketplace-action-button" data-page-direction="-1">Previous</button><span></span><button type="button" class="marketplace-action-button" data-page-direction="1">Next</button>';
+    table.after(pagination);
+    tools.addEventListener('input', () => { table._page = 0; table._drawPage(); });
+    tools.addEventListener('change', () => { table._page = 0; table._drawPage(); });
+    pagination.addEventListener('click', (event) => {
+      const direction = Number(event.target.closest('[data-page-direction]')?.dataset.pageDirection);
+      if (!direction) return;
+      table._page += direction;
+      table._drawPage();
+    });
+  }
+  const search = tools.querySelector('.table-search');
+  const pageSize = tools.querySelector('.table-page-size');
+  if (!search.placeholder) search.placeholder = searchPlaceholder;
+  const children = [...table.children];
+  const headerRow = children.find((row) => row.classList.contains('table-head')) || null;
+  const allRows = children.filter((row) => row !== headerRow && row.classList.contains('table-row'));
+  const emptyRow = children.find((row) => row.classList.contains('table-empty')) || null;
+  const pagination = table.nextElementSibling;
+  table._allRows = allRows;
+  table._headerRow = headerRow;
+  table._emptyRow = emptyRow;
+  table._page = 0;
+  table._drawPage = () => {
+    const query = search.value.trim().toLocaleLowerCase();
+    const filtered = table._allRows.filter((row) => row.textContent.toLocaleLowerCase().includes(query));
+    const size = Number(pageSize.value) || 10;
+    const pageCount = Math.max(1, Math.ceil(filtered.length / size));
+    table._page = Math.min(Math.max(0, table._page), pageCount - 1);
+    const visible = filtered.slice(table._page * size, (table._page + 1) * size);
+    table.replaceChildren(...(headerRow ? [headerRow] : []), ...(visible.length ? visible : (emptyRow && !allRows.length ? [emptyRow] : [])));
+    pagination.hidden = !allRows.length;
+    pagination.querySelector('span').textContent = filtered.length
+      ? `${table._page * size + 1}–${Math.min((table._page + 1) * size, filtered.length)} of ${filtered.length}`
+      : 'No matching records';
+    pagination.querySelector('[data-page-direction="-1"]').disabled = table._page === 0;
+    pagination.querySelector('[data-page-direction="1"]').disabled = table._page >= pageCount - 1;
+    if (allRows.length && !filtered.length) table.insertAdjacentHTML('beforeend', '<div class="table-empty">No records match this search.</div>');
+  };
+  table._drawPage();
 }
 
 async function saveNewProduct(event) {
@@ -181,14 +265,17 @@ document.querySelector('a.marketplace-action-button[href^="index.html?panel=prod
 });
 document.querySelector('#manageAddProductButton')?.addEventListener('click', () => openAddProductPanel());
 document.querySelector('#manageAddComboButton')?.addEventListener('click', () => {
-  showMarketplaceView('combos');
-  document.querySelector('#comboOfferForm')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const section = document.querySelector('#comboManagement');
+  const isOpening = section.hidden;
+  section.hidden = !isOpening;
+  document.querySelector('#manageAddComboButton').setAttribute('aria-expanded', String(isOpening));
+  if (isOpening) section.scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 
 function renderProducts(products) {
   const list = document.querySelector('#productTable');
   document.querySelector('#productCount').textContent = `${products.length} PRODUCT${products.length === 1 ? '' : 'S'}`;
-  if (!products.length) { list.innerHTML = '<div class="table-empty">No marketplace products yet.</div>'; return; }
+  if (!products.length) { list.innerHTML = '<div class="table-empty">No marketplace products yet.</div>'; setupTablePagination(list, 'Search products'); return; }
   list.innerHTML = `<div class="table-row table-head"><span>PRODUCT / CODE</span><span>CATEGORY</span><span>PRICE / COST</span><span>STATUS / ACTION</span></div>${products.map((product) => `<div class="table-row"><strong>${escapeHtml(product.name)}<small>${escapeHtml(product.inventory_code || '')}</small></strong><span>${escapeHtml(product.category || 'Uncategorised')}</span><span>${money(product.price_amount, product.currency_code || 'LKR')}<small>Cost: ${product.purchase_price === null ? 'not entered' : money(product.purchase_price, product.currency_code || 'LKR')}</small></span><span><span class="status-pill ${product.is_available ? 'available' : 'unavailable'}">${product.is_available ? 'Available' : 'Unavailable'}</span> <button class="marketplace-action-button product-edit-button" type="button" data-product-id="${escapeHtml(product.id)}">Edit</button> <button class="marketplace-action-button danger-btn product-delete-button" type="button" data-product-id="${escapeHtml(product.id)}">Delete</button></span></div>`).join('')}`;
   list.querySelectorAll('.product-edit-button').forEach((button) => button.addEventListener('click', () => {
     const product = products.find((item) => item.id === button.dataset.productId);
@@ -208,12 +295,13 @@ function renderProducts(products) {
       button.disabled = false;
     }
   }));
+  setupTablePagination(list, 'Search products');
 }
 
 function renderInventory(products) {
   const table = document.querySelector('#inventoryTable');
   if (!table) return;
-  if (!products.length) { table.innerHTML = '<div class="table-empty">No inventory items yet.</div>'; return; }
+  if (!products.length) { table.innerHTML = '<div class="table-empty">No inventory items yet.</div>'; setupTablePagination(table, 'Search inventory'); return; }
   const allQuantitiesZero = products.every((product) => Number(product.stock_quantity) === 0);
   const stockNotice = allQuantitiesZero ? '<p class="inventory-empty-note">All quantities are currently zero. Set each product to its current physical stock; zero means none is available.</p>' : '';
   table.innerHTML = `${stockNotice}<div class="table-row table-head"><span>ITEM / CODE</span><span>LOCATION</span><span>QUANTITY</span><span>ACTION</span></div>${products.map((product) => `<div class="table-row inventory-row" data-search="${escapeHtml(`${product.name} ${product.inventory_code} ${product.inventory_location}`.toLowerCase())}"><strong>${escapeHtml(product.name)}<small>${escapeHtml(product.inventory_code || 'No code')}</small></strong><span>${escapeHtml(product.inventory_location || 'Jaffna')}</span><span class="inventory-quantity${Number(product.stock_quantity) === 1 ? ' inventory-low' : ''}">${Number(product.stock_quantity || 0)}${Number(product.stock_quantity) === 1 ? ' · Only 1 left' : ''}</span><span><button class="marketplace-action-button inventory-quantity-button" type="button" data-product-id="${escapeHtml(product.id)}">Update quantity</button></span></div>`).join('')}`;
@@ -230,6 +318,7 @@ function renderInventory(products) {
     setStatus(document.querySelector('#appStatus'), 'Inventory quantity updated.');
     await loadMarketplace();
   }));
+  setupTablePagination(table, 'Search inventory');
 }
 
 function renderInventoryCost(products) {
@@ -242,6 +331,7 @@ function renderInventoryCost(products) {
   const stocked = products.filter((product) => Number(product.stock_quantity) > 0);
   if (!stocked.length) {
     table.innerHTML = '<div class="table-empty">No stock quantities recorded. Update physical quantities in Inventory.</div>';
+    setupTablePagination(table, 'Search inventory costs');
     return;
   }
   table.innerHTML = `<div class="table-row table-head inventory-cost-row"><span>PRODUCT</span><span>LOCATION</span><span>QTY × PURCHASE COST</span><span>INVENTORY COST</span><span>COST ENTRY</span></div>${stocked.map((product) => {
@@ -258,6 +348,7 @@ function renderInventoryCost(products) {
     const product = products.find((item) => item.id === button.dataset.productId);
     if (product) openAddProductPanel(product);
   }));
+  setupTablePagination(table, 'Search inventory costs');
 }
 
 function renderDashboardCharts(products, sales) {
@@ -389,6 +480,7 @@ function installDashboardViews() {
   panel.className = 'marketplace-view';
   panel.dataset.panel = 'expenses';
   panel.id = 'expensesPanel';
+  panel.hidden = true;
   panel.innerHTML = `<div class="marketplace-title-row"><div><p class="eyebrow">Business costs</p><h1>Expenses</h1><p>Record additional costs; these are deducted from total and daily profit.</p></div></div><form id="marketplaceExpenseForm" class="marketplace-card form-grid marketplace-expense-form"><div class="two-col"><label><span>Expense category *</span><input name="category" maxlength="80" required placeholder="Delivery, packaging, fees"></label><label><span>Amount *</span><input name="amount" type="number" min="0.01" step="0.01" required></label></div><div class="two-col"><label><span>Currency *</span><select name="currency_code" required><option value="LKR">LKR — Sri Lankan Rupee</option><option value="USD">USD — US Dollar</option></select></label><label><span>Date *</span><input name="expense_date" type="date" required></label></div><label><span>Description (optional)</span><input name="description" maxlength="240" placeholder="What was this expense for?"></label><label><span>Related sale (optional)</span><select name="sale_id"><option value="">General business expense</option></select></label><button class="primary-btn" type="submit">Add expense</button><p id="expenseFormStatus" class="marketplace-status" role="status" aria-live="polite"></p></form><div class="marketplace-card table-card"><div class="card-heading"><h2>Expense records</h2><span id="expenseTotal" class="muted-label">TOTAL: ${money(0)}</span></div><div id="expensesTable" class="marketplace-table"></div></div>`;
   document.querySelector('.marketplace-content').append(panel);
   const expenseForm = panel.querySelector('#marketplaceExpenseForm');
@@ -441,6 +533,7 @@ function renderExpenses(expenses, sales) {
   saleSelect.value = selectedSale;
   if (!expenses.length) {
     table.innerHTML = '<div class="table-empty">No expenses recorded yet.</div>';
+    setupTablePagination(table, 'Search expenses');
     return;
   }
   table.innerHTML = `<div class="table-row table-head"><span>EXPENSE</span><span>DATE</span><span>RELATED SALE</span><span>AMOUNT / ACTION</span></div>${expenses.map((expense) => `<div class="table-row"><strong>${escapeHtml(expense.category)}<small>${escapeHtml(expense.description || '')}</small></strong><span>${escapeHtml(expense.expense_date)}</span><span>${escapeHtml(expense.sale_id ? saleNames.get(expense.sale_id) || 'Sale' : 'General')}</span><span>${money(expense.amount, expense.currency_code)} <button class="marketplace-action-button expense-delete-button" type="button" data-expense-id="${escapeHtml(expense.id)}">Remove</button></span></div>`).join('')}`;
@@ -456,18 +549,14 @@ function renderExpenses(expenses, sales) {
     setStatus(document.querySelector('#appStatus'), 'Expense removed.');
     await loadMarketplace();
   }));
+  setupTablePagination(table, 'Search expenses');
 }
-
-document.querySelector('#inventorySearch')?.addEventListener('input', (event) => {
-  const query = event.currentTarget.value.trim().toLowerCase();
-  document.querySelectorAll('.inventory-row').forEach((row) => { row.hidden = query && !row.dataset.search.includes(query); });
-});
 
 function renderSales(sales, expenses) {
   const list = document.querySelector('#salesTable');
   document.querySelector('#salesCount').textContent = `${sales.length} RECORD${sales.length === 1 ? '' : 'S'}`;
-  if (!sales.length) { list.innerHTML = '<div class="table-empty">No sales recorded yet.</div>'; return; }
-  list.innerHTML = `<div class="table-row table-head"><span>PRODUCT / COMBO</span><span>DATE</span><span>QUANTITY</span><span>PROFIT / ACTIONS</span></div>${sales.slice(0, 20).map((sale) => { const currency = sale.currency_code || 'LKR'; const saleExpenses = expenses.filter((expense) => expense.sale_id === sale.id && expense.currency_code === currency).reduce((sum, expense) => sum + Number(expense.amount), 0); const comboSale = Boolean(sale.combo_offer_id || sale.combo_name_snapshot); const editDisabled = (comboSale && !sale.combo_offer_id) || (!comboSale && !sale.product_id); return `<div class="table-row"><strong>${escapeHtml(sale.combo_name_snapshot || sale.product_name_snapshot || sale.marketplace_products?.name || 'Deleted product')}</strong><span>${sale.sold_at || '—'}</span><span>${Number(sale.quantity_sold)}</span><span class="profit-text">${money(saleProfit(sale) - saleExpenses, currency)} <button class="marketplace-action-button sale-edit-button" type="button" data-sale-id="${escapeHtml(sale.id)}" ${editDisabled ? 'disabled title="The original product or combo is no longer available."' : ''}>Edit</button> <button class="marketplace-action-button sale-delete-button" type="button" data-sale-id="${escapeHtml(sale.id)}">Remove</button></span></div>`; }).join('')}`;
+  if (!sales.length) { list.innerHTML = '<div class="table-empty">No sales recorded yet.</div>'; setupTablePagination(list, 'Search sales'); return; }
+  list.innerHTML = `<div class="table-row table-head"><span>PRODUCT / COMBO</span><span>DATE</span><span>QUANTITY</span><span>PROFIT / ACTIONS</span></div>${sales.map((sale) => { const currency = sale.currency_code || 'LKR'; const saleExpenses = expenses.filter((expense) => expense.sale_id === sale.id && expense.currency_code === currency).reduce((sum, expense) => sum + Number(expense.amount), 0); const comboSale = Boolean(sale.combo_offer_id || sale.combo_name_snapshot); const editDisabled = (comboSale && !sale.combo_offer_id) || (!comboSale && !sale.product_id); const bill = marketplaceDocuments.find((item) => item.sale_id === sale.id && item.document_type === 'invoice'); return `<div class="table-row"><strong>${escapeHtml(sale.combo_name_snapshot || sale.product_name_snapshot || sale.marketplace_products?.name || 'Deleted product')}</strong><span>${sale.sold_at || '—'}</span><span>${Number(sale.quantity_sold)}</span><span class="profit-text">${money(saleProfit(sale) - saleExpenses, currency)} <button class="marketplace-action-button sale-edit-button" type="button" data-sale-id="${escapeHtml(sale.id)}" ${editDisabled ? 'disabled title="The original product or combo is no longer available."' : ''}>Edit</button><button class="marketplace-action-button sale-bill-button" type="button" data-sale-id="${escapeHtml(sale.id)}" ${bill ? `data-document-id="${escapeHtml(bill.id)}"` : ''}>${bill ? 'View bill' : 'Create bill'}</button><button class="marketplace-action-button sale-delete-button" type="button" data-sale-id="${escapeHtml(sale.id)}">Remove</button></span></div>`; }).join('')}`;
   list.querySelectorAll('.sale-edit-button').forEach((button) => button.addEventListener('click', () => {
     const sale = sales.find((item) => item.id === button.dataset.saleId);
     if (!sale) return;
@@ -484,16 +573,33 @@ function renderSales(sales, expenses) {
     } else {
       [...marketplaceSaleForm.elements.product_id.options].forEach((option) => { option.disabled = option.dataset.kind === 'combo'; });
     }
-    marketplaceSaleForm.elements.customer.value = details.customer || '';
+    marketplaceSaleForm.elements.customer_id.value = details.customer_id || '';
+    marketplaceSaleForm.elements.document_type.value = 'invoice';
     marketplaceSaleForm.elements.quantity_sold.value = sale.quantity_sold;
     marketplaceSaleForm.elements.sold_price.value = sale.sold_price;
     marketplaceSaleForm.elements.buy_price.value = sale.buy_price;
     marketplaceSaleForm.elements.buy_price.readOnly = Boolean(sale.combo_offer_id);
     marketplaceSaleForm.elements.sold_at.value = sale.sold_at;
     marketplaceSaleForm.elements.bill_note.value = details.note || '';
-    marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Update sale and download bill';
+    marketplaceSaleForm.elements.buy_price.required = true;
+    marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Update sale and create final bill';
     marketplaceSaleForm.hidden = false;
     marketplaceSaleForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }));
+  list.querySelectorAll('.sale-bill-button').forEach((button) => button.addEventListener('click', async () => {
+    button.disabled = true;
+    try {
+      const savedDocument = marketplaceDocuments.find((item) => item.id === button.dataset.documentId);
+      if (savedDocument) showBillDocument(savedDocument);
+      else {
+        const sale = sales.find((item) => item.id === button.dataset.saleId);
+        if (sale) await createBillFromSale(sale);
+      }
+    } catch (error) {
+      setStatus(document.querySelector('#appStatus'), `Could not create final bill: ${error.message}`, true);
+    } finally {
+      button.disabled = false;
+    }
   }));
   list.querySelectorAll('.sale-delete-button').forEach((button) => button.addEventListener('click', async () => {
     const sale = sales.find((item) => item.id === button.dataset.saleId);
@@ -520,6 +626,7 @@ function renderSales(sales, expenses) {
     }
     await loadMarketplace();
   }));
+  setupTablePagination(list, 'Search sales');
 }
 
 function addComboComponentRow(productId = '', quantity = 1) {
@@ -602,6 +709,7 @@ function renderComboOffers(offers) {
   const list = document.querySelector('#comboOfferList');
   if (!offers.length) {
     list.innerHTML = '<div class="table-empty">No combo offers created yet.</div>';
+    setupTablePagination(list, 'Search combo offers');
     return;
   }
   list.innerHTML = `<div class="table-row table-head"><span>OFFER</span><span>PRODUCTS</span><span>PRICE</span><span>STATUS / ACTION</span></div>${offers.map((offer) => {
@@ -614,6 +722,8 @@ function renderComboOffers(offers) {
   list.querySelectorAll('.combo-edit-button').forEach((button) => button.addEventListener('click', () => {
     const offer = offers.find((item) => item.id === button.dataset.offerId);
     if (!offer) return;
+    document.querySelector('#comboManagement').hidden = false;
+    document.querySelector('#manageAddComboButton').setAttribute('aria-expanded', 'true');
     const form = document.querySelector('#comboOfferForm');
     form.elements.offer_id.value = offer.id;
     form.elements.name.value = offer.name;
@@ -643,7 +753,124 @@ function renderComboOffers(offers) {
     setStatus(document.querySelector('#appStatus'), 'Combo offer deleted; sales history was preserved.');
     await loadMarketplace();
   }));
+  setupTablePagination(list, 'Search combo offers');
 }
+
+function renderCustomers(customers, documents) {
+  const table = document.querySelector('#customersTable');
+  document.querySelector('#customerCount').textContent = `${customers.length} CUSTOMER${customers.length === 1 ? '' : 'S'}`;
+  if (!customers.length) {
+    table.innerHTML = '<div class="table-empty">No customers recorded yet.</div>';
+    setupTablePagination(table, 'Search customers');
+    return;
+  }
+  table.innerHTML = `<div class="table-row table-head"><span>CUSTOMER ID</span><span>NAME</span><span>DISTRICT</span><span>BILL HISTORY</span></div>${customers.map((customer) => {
+    const records = documents.filter((document) => document.customer_id === customer.id);
+    const latest = records[0]?.created_at ? new Date(records[0].created_at).toLocaleDateString() : 'No bills yet';
+    return `<div class="table-row"><strong>${escapeHtml(customer.customer_code)}</strong><span>${escapeHtml(customer.name)}</span><span>${escapeHtml(customer.district)}</span><span>${records.length} document${records.length === 1 ? '' : 's'}<small>Latest: ${escapeHtml(latest)}</small></span></div>`;
+  }).join('')}`;
+  setupTablePagination(table, 'Search customers');
+}
+
+function showBillDocument(documentRecord) {
+  const lines = Array.isArray(documentRecord.line_items) ? documentRecord.line_items : [];
+  const currency = documentRecord.currency_code || 'LKR';
+  const documentType = documentRecord.document_type === 'quotation' ? 'QUOTATION' : 'FINAL BILL';
+  const generatedAt = new Date(documentRecord.created_at || `${documentRecord.document_date}T00:00:00`);
+  const formattedDate = Number.isNaN(generatedAt.getTime()) ? '' : generatedAt.toLocaleString();
+  document.querySelector('#billPreview')?.remove();
+  const preview = document.createElement('section');
+  preview.id = 'billPreview';
+  preview.className = 'bill-preview-overlay';
+  preview.setAttribute('role', 'dialog');
+  preview.setAttribute('aria-modal', 'true');
+  preview.setAttribute('aria-label', `${documentType} ${documentRecord.document_code}`);
+  preview.innerHTML = `<div class="bill-preview"><div class="bill-preview-actions"><button type="button" class="marketplace-action-button" data-bill-print>Print / Save PDF</button><button type="button" class="marketplace-action-button" data-bill-close>Close</button></div><article class="bill-paper"><header><div><h1>AGAM</h1><p>Customer ${documentType.toLowerCase()}</p></div><div class="bill-type"><strong>${documentType}</strong><span>${escapeHtml(documentRecord.document_code)}</span><span>${escapeHtml(formattedDate)}</span></div></header><section class="bill-customer"><strong>BILL TO</strong><span>${escapeHtml(documentRecord.customer_name || 'Walk-in customer')}</span>${documentRecord.customer_district ? `<small>${escapeHtml(documentRecord.customer_district)} District</small>` : ''}</section><table><thead><tr><th>Item</th><th>Qty</th><th>Unit price</th><th>Amount</th></tr></thead><tbody>${lines.map((line) => `<tr><td>${escapeHtml(line.name)}</td><td>${Number(line.quantity)}</td><td>${escapeHtml(money(line.unit_price, currency))}</td><td>${escapeHtml(money(Number(line.quantity) * Number(line.unit_price), currency))}</td></tr>`).join('')}</tbody></table><div class="bill-total"><span>TOTAL ${documentRecord.document_type === 'quotation' ? 'QUOTED' : 'DUE'}</span><strong>${escapeHtml(money(documentRecord.total_amount, currency))}</strong></div>${documentRecord.notes ? `<p class="bill-note">${escapeHtml(documentRecord.notes)}</p>` : ''}<footer>Thank you for choosing AGAM. We appreciate your business.</footer></article></div>`;
+  document.body.classList.add('printing-bill');
+  document.body.append(preview);
+  preview.querySelector('[data-bill-close]').addEventListener('click', () => {
+    preview.remove();
+    document.body.classList.remove('printing-bill');
+  });
+  preview.querySelector('[data-bill-print]').addEventListener('click', () => window.print());
+  window.addEventListener('afterprint', () => document.body.classList.remove('printing-bill'), { once: true });
+}
+
+function renderDocuments(documents) {
+  const table = document.querySelector('#documentsTable');
+  document.querySelector('#documentCount').textContent = `${documents.length} DOCUMENT${documents.length === 1 ? '' : 'S'}`;
+  if (!documents.length) {
+    table.innerHTML = '<div class="table-empty">No bills or quotations saved yet.</div>';
+    setupTablePagination(table, 'Search bills and quotations');
+    return;
+  }
+  table.innerHTML = `<div class="table-row table-head"><span>DOCUMENT</span><span>CUSTOMER</span><span>DATE / TOTAL</span><span>ACTION</span></div>${documents.map((record) => `<div class="table-row"><strong>${escapeHtml(record.document_code)}<small>${record.document_type === 'quotation' ? 'Quotation' : 'Final bill'}</small></strong><span>${escapeHtml(record.customer_name || 'Walk-in customer')}</span><span>${escapeHtml(new Date(record.created_at).toLocaleString())}<small>${escapeHtml(money(record.total_amount, record.currency_code))}</small></span><span><button class="marketplace-action-button document-view-button" type="button" data-document-id="${escapeHtml(record.id)}">View / Print</button></span></div>`).join('')}`;
+  table.querySelectorAll('.document-view-button').forEach((button) => button.addEventListener('click', () => {
+    const record = documents.find((item) => item.id === button.dataset.documentId);
+    if (record) showBillDocument(record);
+  }));
+  setupTablePagination(table, 'Search bills and quotations');
+}
+
+async function saveBillDocument(record) {
+  const { data, error } = await supabase.from('marketplace_documents').insert(record).select('*').single();
+  if (error) {
+    if (['42P01', 'PGRST205'].includes(error.code) || /marketplace_documents.*does not exist/i.test(error.message)) {
+      throw new Error('Billing database update is required. Run backend/marketplace-billing-customers-migration.sql in Supabase, then refresh this page.');
+    }
+    throw new Error(`Could not save document: ${error.message}`);
+  }
+  showBillDocument(data);
+  return data;
+}
+
+function parseSaleNotes(sale) {
+  try { return JSON.parse(sale.notes || '{}'); } catch { return { customer: '', note: sale.notes || '' }; }
+}
+
+async function createBillFromSale(sale) {
+  const details = parseSaleNotes(sale);
+  const customer = marketplaceCustomers.find((item) => item.id === details.customer_id)
+    || marketplaceCustomers.find((item) => item.name.toLocaleLowerCase() === String(details.customer || '').toLocaleLowerCase());
+  const itemName = sale.combo_name_snapshot || sale.product_name_snapshot || sale.marketplace_products?.name || 'Product';
+  const unitPrice = Number(sale.sold_price);
+  const quantity = Number(sale.quantity_sold);
+  await saveBillDocument({
+    document_type: 'invoice',
+    customer_id: customer?.id || null,
+    customer_name: customer?.name || details.customer || 'Walk-in customer',
+    customer_district: customer?.district || '',
+    document_date: sale.sold_at,
+    currency_code: sale.currency_code || 'LKR',
+    total_amount: unitPrice * quantity,
+    line_items: [{ name: itemName, quantity, unit_price: unitPrice }],
+    notes: details.note || '',
+    sale_id: sale.id,
+  });
+  await loadMarketplace();
+}
+
+document.querySelector('#customerForm')?.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const values = new FormData(form);
+  const button = form.querySelector('[type="submit"]');
+  button.disabled = true;
+  try {
+    const { error } = await supabase.from('marketplace_customers').insert({
+      name: values.get('name').trim(),
+      district: values.get('district').trim(),
+    });
+    if (error) throw error;
+    form.reset();
+    setStatus(document.querySelector('#customerFormStatus'), 'Customer added.');
+    await loadMarketplace();
+  } catch (error) {
+    setStatus(document.querySelector('#customerFormStatus'), `Could not add customer: ${error.message}`, true);
+  } finally {
+    button.disabled = false;
+  }
+});
 
 async function saveComboOffer(event) {
   event.preventDefault();
@@ -698,6 +925,8 @@ async function loadMarketplace() {
     { data: expenses, error: expensesError },
     { data: offers, error: offersError },
     { data: categories, error: categoriesError },
+    { data: customers, error: customersError },
+    { data: documents, error: documentsError },
   ] = await Promise.all([
     supabase.from('marketplace_products').select('id, name, category, price_amount, currency_code, discount_type, discount_value, discount_start_at, discount_end_at, is_available, is_published, archived_at, inventory_code, inventory_location, stock_quantity, short_description, image_path, image_paths').order('created_at', { ascending: false }),
     supabase.from('marketplace_product_costs').select('product_id, purchase_price'),
@@ -705,6 +934,8 @@ async function loadMarketplace() {
     supabase.from('marketplace_expenses').select('id, category, description, amount, currency_code, expense_date, sale_id, created_at').order('expense_date', { ascending: false }).order('created_at', { ascending: false }),
     supabase.from('marketplace_combo_offers').select('id, name, description, price_amount, currency_code, is_available, is_published, starts_at, ends_at, created_at, marketplace_combo_offer_items(product_id, quantity, marketplace_products(id, name, price_amount, currency_code, stock_quantity, image_path))').order('created_at', { ascending: false }),
     supabase.from('marketplace_products').select('category'),
+    supabase.from('marketplace_customers').select('id, customer_code, name, district, created_at').order('created_at', { ascending: false }),
+    supabase.from('marketplace_documents').select('id, document_code, document_type, customer_id, customer_name, customer_district, document_date, currency_code, total_amount, line_items, notes, sale_id, created_at').order('created_at', { ascending: false }),
   ]);
   if (productsError) throw productsError;
   if (costsError) throw new Error(/marketplace_product_costs|does not exist/i.test(costsError.message)
@@ -716,11 +947,19 @@ async function loadMarketplace() {
     ? 'Combo-offer database update is required. Run backend/marketplace-product-and-combo-migration.sql in Supabase, then refresh this page.'
     : `Could not load combo offers: ${offersError.message}`);
   if (categoriesError) throw new Error(`Could not load product categories: ${categoriesError.message}`);
+  if (customersError) throw new Error(['42P01', 'PGRST205'].includes(customersError.code) || /marketplace_customers.*(does not exist|not find|schema cache)/i.test(customersError.message)
+    ? 'Customer database update is required. Run backend/marketplace-billing-customers-migration.sql in Supabase, then refresh this page.'
+    : `Could not load customers: ${customersError.message}`);
+  if (documentsError) throw new Error(['42P01', 'PGRST205'].includes(documentsError.code) || /marketplace_documents.*(does not exist|not find|schema cache)/i.test(documentsError.message)
+    ? 'Billing database update is required. Run backend/marketplace-billing-customers-migration.sql in Supabase, then refresh this page.'
+    : `Could not load bills and quotations: ${documentsError.message}`);
   const costByProduct = new Map(costs.map((cost) => [cost.product_id, cost.purchase_price]));
   products.forEach((product) => { product.purchase_price = costByProduct.get(product.id) ?? null; });
   marketplaceProducts = products;
   comboOffers = offers;
   marketplaceSales = sales;
+  marketplaceCustomers = customers;
+  marketplaceDocuments = documents;
   marketplaceCategoryNames = [...new Set(categories.map((item) => item.category?.trim()).filter(Boolean))];
   refreshComboProductOptions();
   const categoryList = document.querySelector('#storeCategoriesAdmin');
@@ -730,6 +969,18 @@ async function loadMarketplace() {
       .map((category) => new Option(category, category)));
   }
   const saleProductSelect = document.querySelector('#marketplaceSaleForm select[name="product_id"]');
+  const saleCustomerSelect = document.querySelector('#marketplaceSaleForm select[name="customer_id"]');
+  if (saleCustomerSelect) {
+    const selectedCustomerId = saleCustomerSelect.value;
+    saleCustomerSelect.replaceChildren(new Option('Walk-in customer', ''));
+    customers.forEach((customer) => {
+      const option = new Option(`${customer.customer_code} · ${customer.name} · ${customer.district}`, customer.id);
+      option.dataset.name = customer.name;
+      option.dataset.district = customer.district;
+      saleCustomerSelect.append(option);
+    });
+    saleCustomerSelect.value = selectedCustomerId;
+  }
   if (saleProductSelect) {
     const selectedId = saleProductSelect.value;
     saleProductSelect.replaceChildren(new Option('Choose a product', ''));
@@ -790,7 +1041,7 @@ async function loadMarketplace() {
   document.querySelector('#activeProducts').textContent = products.filter((product) => !product.archived_at && product.is_published && product.is_available).length;
   document.querySelector('#recordedSales').textContent = sales.length;
   document.querySelector('#grossRevenue').textContent = moneyTotals(sumByCurrency(sales, saleRevenue));
-  renderProducts(products.filter((product) => !product.archived_at)); renderInventory(products); renderInventoryCost(products); renderComboOffers(offers); renderSales(sales, expenses); renderExpenses(expenses, sales); renderDashboardCharts(products, sales);
+  renderProducts(products.filter((product) => !product.archived_at)); renderInventory(products); renderInventoryCost(products); renderComboOffers(offers); renderSales(sales, expenses); renderExpenses(expenses, sales); renderCustomers(customers, documents); renderDocuments(documents); renderDashboardCharts(products, sales);
 }
 
 async function verifyAdmin(user) {
@@ -805,12 +1056,16 @@ async function verifyAdmin(user) {
     const needsArchiveMigration = /archived_at/i.test(loadError.message);
     const needsInventoryMigration = loadError.code === '42703' || /column .* does not exist/i.test(loadError.message);
     const needsExpensesMigration = ['42P01', 'PGRST205'].includes(loadError.code) || /marketplace_expenses.*does not exist/i.test(loadError.message);
+    const needsCustomerMigration = /Customer database update is required/.test(loadError.message);
+    const needsBillingMigration = /Billing database update is required/.test(loadError.message);
     setStatus(document.querySelector('#appStatus'), needsProductComboMigration
       ? 'Product costs and combo offers need a database update. Run backend/marketplace-product-and-combo-migration.sql in Supabase after the sales, inventory and archive migrations.'
       : needsArchiveMigration
       ? 'Product archive database update is required. Run backend/product-archive-migration.sql in Supabase, then refresh this page.'
       : needsExpensesMigration
         ? 'Expenses database update is required. Run backend/marketplace-expenses-migration.sql in Supabase, then refresh this page.'
+        : needsCustomerMigration || needsBillingMigration
+          ? 'Customer and billing database update is required. Run backend/marketplace-billing-customers-migration.sql in Supabase, then refresh this page.'
         : needsInventoryMigration
           ? 'Inventory database update is required. Run backend/inventory-migration.sql in Supabase, then refresh this page.'
           : `Could not load marketplace data: ${loadError.message}`, true);
@@ -822,22 +1077,18 @@ resetComboForm();
 document.querySelector('#addComboComponent')?.addEventListener('click', () => addComboComponentRow());
 document.querySelector('#cancelComboEdit')?.addEventListener('click', resetComboForm);
 document.querySelector('#comboOfferForm')?.addEventListener('submit', saveComboOffer);
-document.querySelectorAll('a[href="marketplace-products.html"]').forEach((link) => { link.href = 'marketplace.html?view=manage-products'; });
-const productsNavLink = document.querySelector('#marketplaceNav a[href="marketplace.html?view=manage-products"]');
-if (productsNavLink) {
-  const productsButton = document.createElement('button');
-  productsButton.type = 'button'; productsButton.dataset.view = 'manage-products'; productsButton.innerHTML = productsNavLink.innerHTML;
-  productsNavLink.replaceWith(productsButton);
-}
-
 document.querySelectorAll('[data-view]').forEach((button) => button.addEventListener('click', () => {
   const view = button.dataset.view;
-  document.querySelectorAll('[data-view]').forEach((item) => item.classList.toggle('is-active', item === button));
-  document.querySelectorAll('[data-panel]').forEach((panel) => { panel.hidden = panel.dataset.panel !== view; });
-  document.querySelector('#pageLabel').textContent = button.textContent.trim();
-  document.querySelector('#marketplaceApp')?.classList.remove('nav-open');
-  mobileNavToggle?.setAttribute('aria-expanded', 'false');
+  showMarketplaceView(view);
+  closeMobileNav();
 }));
+document.querySelectorAll('[data-open-view]').forEach((button) => button.addEventListener('click', () => {
+  const view = button.dataset.openView;
+  showMarketplaceView(view);
+  if (view === 'sales') document.querySelector('#addSaleButton')?.click();
+  if (view === 'add-product') openAddProductPanel();
+}));
+document.querySelector('#breadcrumbProducts')?.addEventListener('click', () => showMarketplaceView('manage-products'));
 
 function closeMobileNav() {
   document.querySelector('#marketplaceApp')?.classList.remove('nav-open');
@@ -859,13 +1110,15 @@ mobileNavBackdrop?.addEventListener('click', closeMobileNav);
 const salePanelButton = document.querySelector('#addSaleButton');
 salePanelButton?.addEventListener('click', () => {
   marketplaceSaleForm.reset();
+  marketplaceSaleForm.elements.document_type.value = 'invoice';
+  marketplaceSaleForm.elements.buy_price.required = true;
   delete marketplaceSaleForm.dataset.saleId;
   delete marketplaceSaleForm.dataset.originalQuantity;
   delete marketplaceSaleForm.dataset.originalProduct;
   delete marketplaceSaleForm.dataset.originalCombo;
   [...marketplaceSaleForm.elements.product_id.options].forEach((option) => { option.disabled = false; });
   marketplaceSaleForm.elements.buy_price.readOnly = true;
-  marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Save sale and download bill';
+  marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Create final bill';
   marketplaceSaleForm.hidden = false;
   marketplaceSaleForm.elements.sold_at.value = shopToday();
   marketplaceSaleForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -873,18 +1126,25 @@ salePanelButton?.addEventListener('click', () => {
 document.querySelector('#cancelSaleButton')?.addEventListener('click', () => {
   marketplaceSaleForm.hidden = true;
   marketplaceSaleForm.reset();
+  marketplaceSaleForm.elements.document_type.value = 'invoice';
+  marketplaceSaleForm.elements.buy_price.required = true;
   delete marketplaceSaleForm.dataset.saleId;
   delete marketplaceSaleForm.dataset.originalQuantity;
   delete marketplaceSaleForm.dataset.originalProduct;
   delete marketplaceSaleForm.dataset.originalCombo;
   [...marketplaceSaleForm.elements.product_id.options].forEach((option) => { option.disabled = false; });
   marketplaceSaleForm.elements.buy_price.readOnly = true;
-  marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Save sale and download bill';
+  marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Create final bill';
 });
 document.querySelector('#saleProductSearch')?.addEventListener('input', (event) => {
   const query = event.currentTarget.value.trim().toLowerCase();
   const select = marketplaceSaleForm.elements.product_id;
   [...select.options].forEach((option, index) => { if (index) option.hidden = query && !option.text.toLowerCase().includes(query); });
+});
+marketplaceSaleForm?.elements.document_type.addEventListener('change', (event) => {
+  const isQuotation = event.currentTarget.value === 'quotation';
+  marketplaceSaleForm.elements.buy_price.required = !isQuotation;
+  marketplaceSaleForm.querySelector('[type="submit"]').textContent = isQuotation ? 'Save quotation' : 'Create final bill';
 });
 marketplaceSaleForm?.elements.product_id.addEventListener('change', (event) => {
   const option = event.currentTarget.selectedOptions[0];
@@ -905,20 +1165,48 @@ marketplaceSaleForm?.addEventListener('submit', async (event) => {
   const quantity = Number(values.get('quantity_sold'));
   const soldPrice = Number(values.get('sold_price'));
   const buyPrice = Number(selected?.dataset.purchasePrice);
-  if (!selected?.value || selected.dataset.purchasePrice === '' || !Number.isInteger(quantity) || quantity < 1 || !Number.isFinite(soldPrice) || soldPrice <= 0 || !Number.isFinite(buyPrice) || buyPrice < 0) {
-    setStatus(status, 'Choose an item with a recorded purchase cost and enter a valid quantity and selling price.', true); return;
+  const isQuotation = values.get('document_type') === 'quotation';
+  const existingSaleId = marketplaceSaleForm.dataset.saleId;
+  const customerId = values.get('customer_id') || null;
+  const customer = marketplaceCustomers.find((item) => item.id === customerId);
+  const customerName = customer?.name || 'Walk-in customer';
+  const note = values.get('bill_note').trim();
+  if (!selected?.value || !Number.isInteger(quantity) || quantity < 1 || !Number.isFinite(soldPrice) || soldPrice <= 0) {
+    setStatus(status, 'Choose an item and enter a valid quantity and selling price.', true); return;
+  }
+  if (isQuotation && existingSaleId) {
+    setStatus(status, 'A saved sale can only be updated as a final bill.', true); return;
+  }
+  if (!isQuotation && (selected.dataset.purchasePrice === '' || !Number.isFinite(buyPrice) || buyPrice < 0)) {
+    setStatus(status, 'Enter this item’s actual purchase cost before creating a final bill.', true); return;
   }
   const priorSaleQuantity = Number(marketplaceSaleForm.dataset.originalQuantity || 0);
   const priorSaleProduct = marketplaceSaleForm.dataset.originalProduct || '';
   const priorSaleCombo = marketplaceSaleForm.dataset.originalCombo || '';
   const availableStock = Number(selected.dataset.stock || 0)
     + ((selected.dataset.kind === 'product' && priorSaleProduct === selected.dataset.productId) || (selected.dataset.kind === 'combo' && priorSaleCombo === selected.dataset.offerId) ? priorSaleQuantity : 0);
-  if (quantity > availableStock) { setStatus(status, `Only ${availableStock} item(s) are currently in stock.`, true); return; }
+  if (!isQuotation && quantity > availableStock) { setStatus(status, `Only ${availableStock} item(s) are currently in stock.`, true); return; }
   const button = marketplaceSaleForm.querySelector('[type="submit"]'); button.disabled = true;
+  let savedSaleId = '';
+  let savedDocument = false;
   try {
-    const existingSaleId = marketplaceSaleForm.dataset.saleId;
-    const notes = JSON.stringify({ customer: values.get('customer').trim(), note: values.get('bill_note').trim() });
-    let savedSaleId;
+    const notes = JSON.stringify({ customer_id: customerId, customer: customer?.name || '', note });
+    const documentRecord = {
+      document_type: isQuotation ? 'quotation' : 'invoice',
+      customer_id: customerId,
+      customer_name: customerName,
+      customer_district: customer?.district || '',
+      document_date: values.get('sold_at'),
+      currency_code: selected.dataset.currency || 'LKR',
+      total_amount: quantity * soldPrice,
+      line_items: [{ name: selected.dataset.name, quantity, unit_price: soldPrice }],
+      notes: note,
+    };
+    if (isQuotation) {
+      await saveBillDocument(documentRecord);
+      savedDocument = true;
+      setStatus(status, 'Quotation saved. Use Print / Save PDF to give it to the customer.');
+    } else {
     if (selected.dataset.kind === 'combo') {
       const { data, error } = await supabase.rpc('record_marketplace_combo_sale', {
         p_sale_id: existingSaleId || null,
@@ -926,8 +1214,8 @@ marketplaceSaleForm?.addEventListener('submit', async (event) => {
         p_quantity_sold: quantity,
         p_sold_price: soldPrice,
         p_sold_at: values.get('sold_at'),
-        p_customer: values.get('customer').trim(),
-        p_note: values.get('bill_note').trim(),
+        p_customer: customer?.name || '',
+        p_note: note,
       });
       if (error) throw error;
       savedSaleId = data;
@@ -958,42 +1246,37 @@ marketplaceSaleForm?.addEventListener('submit', async (event) => {
         catch (stockError) { throw new Error(`Sale was saved, but ${stockError.message}`); }
       }
     }
-    setStatus(status, existingSaleId ? 'Sale updated. Preparing updated bill PDF…' : 'Sale saved. Preparing bill PDF…');
-    const sale = { id: savedSaleId, product_id: selected.dataset.productId || null, product_name_snapshot: selected.dataset.name, combo_name_snapshot: selected.dataset.kind === 'combo' ? selected.dataset.name : '', quantity_sold: quantity, sold_price: soldPrice, buy_price: buyPrice, currency_code: selected.dataset.currency || 'LKR', sold_at: values.get('sold_at'), notes, marketplace_products: { name: selected.dataset.name } };
-    downloadSaleBill(sale);
+      await saveBillDocument({ ...documentRecord, sale_id: savedSaleId });
+      savedDocument = true;
+      setStatus(status, existingSaleId ? 'Sale updated and final bill saved.' : 'Sale and final bill saved.');
+    }
     marketplaceSaleForm.reset();
     delete marketplaceSaleForm.dataset.saleId;
     delete marketplaceSaleForm.dataset.originalQuantity;
     delete marketplaceSaleForm.dataset.originalProduct;
     delete marketplaceSaleForm.dataset.originalCombo;
     [...marketplaceSaleForm.elements.product_id.options].forEach((option) => { option.disabled = false; });
-    marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Save sale and download bill';
+    marketplaceSaleForm.elements.buy_price.readOnly = true;
+    marketplaceSaleForm.elements.buy_price.required = true;
+    marketplaceSaleForm.querySelector('[type="submit"]').textContent = 'Create final bill';
     await loadMarketplace();
-  } catch (error) { setStatus(status, `Could not save sale: ${error.message}`, true); }
+  } catch (error) {
+    const prefix = savedDocument
+      ? 'Document saved, but the dashboard could not refresh'
+      : savedSaleId
+        ? 'Sale was saved, but its final bill could not be saved or opened'
+        : 'Could not save document';
+    setStatus(status, `${prefix}: ${error.message}`, true);
+  }
   finally { button.disabled = false; }
 });
-
-function downloadSaleBill(sale) {
-  let details = {};
-  try { details = JSON.parse(sale.notes || '{}'); } catch { details.note = sale.notes || ''; }
-  const currency = sale.currency_code || 'LKR';
-  const lines = ['AGAM 3D SOLUTIONS', 'SALES BILL', `Bill number: ${sale.id}`, `Date: ${sale.sold_at}`, `Customer: ${details.customer || 'Walk-in customer'}`, `Product: ${sale.marketplace_products?.name || 'Product'}`, `Quantity: ${sale.quantity_sold}`, `Unit price: ${currency} ${Number(sale.sold_price).toFixed(2)}`, `Total: ${currency} ${(Number(sale.quantity_sold) * Number(sale.sold_price)).toFixed(2)}`, `Note: ${details.note || ''}`];
-  const safe = (value) => String(value).normalize('NFKD').replace(/[^\x20-\x7E]/g, '').replace(/[()\\]/g, '\\$&');
-  const stream = `BT /F1 12 Tf 50 790 Td 20 TL ${lines.map((line, index) => `${index ? 'T* ' : ''}(${safe(line)}) Tj`).join(' ')} ET`;
-  const objects = ['<< /Type /Catalog /Pages 2 0 R >>', '<< /Type /Pages /Kids [3 0 R] /Count 1 >>', '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>', '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>', `<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`];
-  let pdf = '%PDF-1.4\n'; const offsets = [0];
-  objects.forEach((object, index) => { offsets.push(pdf.length); pdf += `${index + 1} 0 obj\n${object}\nendobj\n`; });
-  const xref = pdf.length;
-  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.slice(1).map((offset) => `${String(offset).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-  const url = URL.createObjectURL(new Blob([pdf], { type: 'application/pdf' }));
-  const link = document.createElement('a'); link.href = url; link.download = `bill-${sale.id}.pdf`; link.click(); URL.revokeObjectURL(url);
-}
 
 const requestedView = new URLSearchParams(window.location.search).get('view');
 const normalizedView = requestedView === 'manage=products' ? 'manage-products' : requestedView;
 if (normalizedView) {
   const requestedButton = document.querySelector(`[data-view="${normalizedView}"]`);
-  requestedButton?.click();
+  if (normalizedView === 'add-product') openAddProductPanel();
+  else requestedButton?.click();
 }
 
 if (!supabaseConfigured) setStatus(loginStatus, 'Configure Supabase before signing in.', true);

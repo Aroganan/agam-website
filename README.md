@@ -163,19 +163,22 @@ enabled.
    Existing product costs are intentionally left blank; use the Add cost action
    in Inventory Total Cost or edit the product in Manage Products to enter each
    actual cost before using inventory valuation or recording new sales.
-10. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
+10. Run `backend/marketplace-billing-customers-migration.sql` after the sales
+   migration. It adds admin-only customer records with generated customer IDs
+   and persistent final-bill and quotation records.
+11. Run `backend/pcb-coming-soon-migration.sql` to prevent new PCB enquiry
    submissions while preserving existing enquiries. This is safe to run on
    deployments using the previous policy.
-11. Run `backend/remove-city-location-copy.sql` to update previously published
+12. Run `backend/remove-city-location-copy.sql` to update previously published
    service-location text to the island-wide delivery wording.
-12. In Supabase Auth, disable public sign-ups and create/invite an account for
+13. In Supabase Auth, disable public sign-ups and create/invite an account for
    the site administrator. Copy that user's UUID into `public.admin_users`
    using the SQL editor:
    `insert into public.admin_users (user_id) values ('YOUR-AUTH-USER-UUID');`
-13. Copy the project URL and the **publishable/anon key** into
+14. Copy the project URL and the **publishable/anon key** into
    `assets/js/supabase-config.js`. This file is public; never put a
    service-role/secret key in the website.
-14. Open `/admin/` on the deployed site and sign in. Use the content keys
+15. Open `/admin/` on the deployed site and sign in. Use the content keys
    marked with `data-content` or `data-content-image` in the HTML when adding
    or editing displayed content. Gallery and product image uploads are limited
    to JPEG, PNG or WebP files up to 5 MB each. Marketplace product photos are
@@ -187,7 +190,9 @@ combo offers that use the deleted product are unpublished. The separate Archive
 control remains available when you want to hide a product without deleting it.
 The Marketplace dashboard shows net profit after recorded expenses, total
 expenses, inventory purchase cost, monthly sales revenue, category retail-value
-charts, and in-stock demanded items. Products with no recorded purchase cost
+charts, in-stock demanded items, customer records and saved bills/quotations.
+Final bills record a sale and adjust inventory; quotations are saved without
+changing stock. Products with no recorded purchase cost
 are reported as unknown rather than being estimated from prior sales. New
 products require an initial purchase cost, shown separately before the
 customer selling price in the product form.
